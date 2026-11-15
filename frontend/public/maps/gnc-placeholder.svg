@@ -1,0 +1,52 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="1000" height="700"
+     viewBox="0 0 1000 700">
+
+  <!-- Background of the school map -->
+  <rect width="1000" height="700" fill="#e8eee8"/>
+
+  <!-- Outdoor pathways -->
+  <path d="M0 350 H1000" stroke="#ffffff"
+        stroke-width="45" fill="none"/>
+
+  <path d="M500 0 V700" stroke="#ffffff"
+        stroke-width="45" fill="none"/>
+
+  <path d="M500 350 L750 150"
+        stroke="#ffffff" stroke-width="35" fill="none"/>
+
+  <!-- Building 1 -->
+  <rect x="100" y="100" width="260" height="180"
+        fill="#b8c8dc" stroke="#334155" stroke-width="4"/>
+
+  <text x="230" y="190" font-size="25"
+        text-anchor="middle" fill="#1e293b">
+    BUILDING A
+  </text>
+
+  <!-- Building 2 -->
+  <rect x="650" y="400" width="250" height="180"
+        fill="#c8d9c0" stroke="#334155" stroke-width="4"/>
+
+  <text x="775" y="490" font-size="25"
+        text-anchor="middle" fill="#1e293b">
+    BUILDING B
+  </text>
+
+  <!-- Main Entrance -->
+  <rect x="30" y="320" width="70" height="60"
+        fill="#16a34a" rx="5"/>
+
+  <text x="65" y="310" font-size="17"
+        text-anchor="middle" fill="#14532d">
+    ENTRANCE
+  </text>
+
+  <!-- Coordinate reference -->
+  <text x="20" y="680" font-size="15"
+        fill="#475569">
+    GNC SCHOOL MAP - PROTOTYPE
+  </text>
+
+</svg>
