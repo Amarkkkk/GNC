@@ -1,6 +1,5 @@
 const {DataTypes} = require('sequelize');
 const {sequelize} = require('../../config/database');
-const { underscoredIf } = require('sequelize/lib/utils');
 
 const Buildings = sequelize.define('Buildings', {
     id: {
@@ -10,11 +9,11 @@ const Buildings = sequelize.define('Buildings', {
     },
     name: {
         type: DataTypes.STRING,
-        allownull: false
+        allowNull: false
     },
     description: {
         type: DataTypes.TEXT,
-        allownull: true
+        allowNull: true
     }
 }, {
     tableName: "buildings",

@@ -1,110 +1,147 @@
-/*
-  DIJKSTRA SHORTEST PATH ALGORITHM
 
-  Input:
-  - nodes: all navigation nodes
-  - edges: connections between nodes
-  - startId: starting node
-  - endId: destination node
+/**
+ * Dijkstra's Shortest Path Algorithm
+ *
+ * Finds the shortest path between two nodes using
+ * the distances stored in the map_edges table.
+ *
+ * Supports:
+ * - Bidirectional edges
+ * - One-way edges
+ * - Unreachable destinations
+ *
+ * Note: Current edge distances are measured in image pixels.
+ */
 
-  Output:
-  - Shortest route as an array of node objects
-*/
+export default function dijkstra(nodes, edges, startNodeId, destinationNodeId) {
 
-export function dijkstra(nodes, edges, startId, endId) {
-    // create an adjacent list
-    // this identify which nodes are connected
+    // Convert IDs to numbers to avoid string/number comparison issues.
+    const startId = Number(startNodeId);
+    const destinationId = Number(destinationNodeId);
 
-    const graph = {};
+    // Validate the starting and destination nodes.
+    const nodeIds = nodes.map(node => Number(node.id));
 
-    nodes.forEach(node => {
-        graph[node.id] = [];
-    });
-
-    edges.forEach(edge => {
-        graph[edge.from].push({
-            id: edge.to,
-            distance: edge.distance
-        });
-
-        // allow travel in both directions
-        graph[edge.to].push({
-            id: edge.from,
-            distance: edge.distance
-        });
-    });
-
-    // initialize distances
-    const distances = {};
-    const previous = {};
-    const visited = new Set();
-
-    nodes.forEach(node => {
-        distances[node.id] = Infinity;
-        previous[node.id] = null;
-    });
-
-    // starting distance has distance zero
-    distances[startId] = 0;
-
-    while (visited.size < nodes.length) {
-        let current = null;
-        let shortestDistance = Infinity;
-
-        // find the unvisited node with the smallest distance
-        for(const node of nodes){
-            if(!visited.has(node.id) && distances[node.id] < shortestDistance){
-                shortestDistance = distances[node.id];
-                current = node.id
-            }
-        }
-
-        // stop if no reachable node remains
-        if(current === null) break;
-
-        // stop if destination is reached
-        if(current === endId) break;
-
-        visited.add(current);
-
-        // examine connected nodes
-        for (const neighbor of graph[current]){
-            if (visited.has(neighbor.id)) continue;
-
-            const newDistance = distances[current] + neighbor.distance;
-
-            // update if a shorter path is found
-            if (newDistance < distances[neighbor.id]) {
-                distances[neighbor.id] = newDistance;
-                previous[neighbor.id] = current;
-            }
-        }
-    }
-
-    // no available route
-    if (distances[endId] === Infinity){
+    if (!nodeIds.includes(startId) || !nodeIds.includes(destinationId)) {
         return null;
     }
 
-    // reconstruct the shortest path
+    // If the starting point is already the destination.
+    if (startId === destinationId) {
+        return {
+            path: [startId],
+            distance: 0
+        };
+    }
+
+    // Store the shortest known distance from the start node.
+    const distances = {};
+
+    // Store the previous node used to reach each node.
+    const previousNodes = {};
+
+    // Keep track of nodes already processed.
+    const visited = new Set();
+
+    // Initialize every node.
+    nodes.forEach(node => {
+        const id = Number(node.id);
+
+        distances[id] = Infinity;
+        previousNodes[id] = null;
+    });
+
+    // Distance from the starting node to itself is zero.
+    distances[startId] = 0;
+
+    // Continue while there are unvisited nodes.
+    while (visited.size < nodes.length) {
+
+        let currentNode = null;
+        let shortestDistance = Infinity;
+
+        // Find the unvisited node with the smallest distance.
+        for (const node of nodes) {
+
+            const id = Number(node.id);
+
+            if (
+                !visited.has(id) &&
+                distances[id] < shortestDistance
+            ) {
+                shortestDistance = distances[id];
+                currentNode = id;
+            }
+        }
+
+        // No remaining reachable nodes.
+        if (currentNode === null) {
+            break;
+        }
+
+        // Destination reached.
+        if (currentNode === destinationId) {
+            break;
+        }
+
+        visited.add(currentNode);
+
+        // Examine all edges connected to the current node.
+        for (const edge of edges) {
+
+            const from = Number(edge.from_node_id);
+            const to = Number(edge.to_node_id);
+            const weight = Number(edge.distance);
+
+            let neighbor = null;
+
+            // Current node is the starting endpoint.
+            if (from === currentNode) {
+                neighbor = to;
+            }
+
+            // Allow reverse traversal for bidirectional edges.
+            else if (
+                to === currentNode &&
+                edge.is_bidirectional === true
+            ) {
+                neighbor = from;
+            }
+
+            // Ignore unrelated edges.
+            if (neighbor === null || visited.has(neighbor)) {
+                continue;
+            }
+
+            // Calculate the alternative distance.
+            const newDistance = distances[currentNode] + weight;
+
+            // Update if this path is shorter.
+            if (newDistance < distances[neighbor]) {
+
+                distances[neighbor] = newDistance;
+                previousNodes[neighbor] = currentNode;
+            }
+        }
+    }
+
+    // No route was found.
+    if (distances[destinationId] === Infinity) {
+        return null;
+    }
+
+    // Reconstruct the route by following previous nodes backward.
     const path = [];
-    let current = endId;
 
-    while (current !== null){
-        // Find the actual node object.
-    const currentNode = nodes.find(
-      node => node.id === current
-    );
+    let current = destinationId;
 
-    // Add the node to the beginning of the route.
-    path.unshift(currentNode);
-
-    // Move backward to the previous node.
-    current = previous[current];
+    while (current !== null) {
+        path.unshift(current);
+        current = previousNodes[current];
     }
 
     return {
         path,
-        distance: distances[endId]
+        distance: distances[destinationId]
     };
 }

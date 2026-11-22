@@ -1,6 +1,5 @@
 const {DataTypes} = require('sequelize');
 const {sequelize} = require('../../config/database');
-const { underscoredIf } = require('sequelize/lib/utils');
 
 const Floor = sequelize.define('Floor', {
     id: {
@@ -10,15 +9,15 @@ const Floor = sequelize.define('Floor', {
     },
     building_id: {
         type: DataTypes.INTEGER,
-        allownull: false
+        allowNull: false
     },
     name: {
         type: DataTypes.STRING(150),
-        allownull: false
+        allowNull: false
     },
     number: {
         type: DataTypes.INTEGER,
-        allownull: false
+        allowNull: false
     }
 }, {
     tableName: "floors",
@@ -26,4 +25,4 @@ const Floor = sequelize.define('Floor', {
     underscored: true
 });
 
-module.exports = Floor;
+module.exports = Floor; 

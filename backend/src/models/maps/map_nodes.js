@@ -1,6 +1,5 @@
 const {DataTypes} = require('sequelize');
 const {sequelize} = require('../../config/database');
-const { underscoredIf } = require('sequelize/lib/utils');
 
 const Map_Nodes = sequelize.define('Map_Nodes', {
     id: {
@@ -10,19 +9,19 @@ const Map_Nodes = sequelize.define('Map_Nodes', {
     },
     map_layer_id: {
         type: DataTypes.INTEGER,
-        allownull: false
+        allowNull: false
     },
     x: {
         type: DataTypes.DECIMAL(10, 2),
-        allownull: false
+        allowNull: false
     },
     y: {
         type: DataTypes.DECIMAL(10, 2),
-        allownull: false
+        allowNull: false
     },
     node_type: {
         type: DataTypes.STRING(50),
-        allownull: false
+        allowNull: false
     }
 }, {
     tableName: "map_nodes",

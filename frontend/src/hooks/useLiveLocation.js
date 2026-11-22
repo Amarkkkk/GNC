@@ -12,15 +12,19 @@ export default function useLiveLocation() {
 
         const watchId = navigator.geolocation.watchPosition(
             (position) => {
-                setLocation({
-                    lat: position.coords.latitude,
-                    lng: position.coords.longitude,
-                    accuracy: position.coords.accuracy,
-                    speed: position.coords.speed,
-                    heading: position.coords.heading
-                });
-                setError(null);
-            },
+    const newLocation = {
+        lat: position.coords.latitude,
+        lng: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+        speed: position.coords.speed,
+        heading: position.coords.heading
+    };
+
+    console.log("REACT GPS UPDATE:", newLocation);
+
+    setLocation(newLocation);
+    setError(null);
+},
             (error) => {
                 setError(error.message);
             },

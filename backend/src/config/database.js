@@ -55,7 +55,7 @@ const conectDB = async () => {
 
     try {
         await createDB();
-        sequelize.authenticate();
+        await sequelize.authenticate();
         console.log('PostgreSQL connected successfully.');
         if (process.env.NODE_ENV === 'development') {
             await sequelize.sync({

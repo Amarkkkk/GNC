@@ -1,76 +1,114 @@
-const Building = require("./Building");
-const Floor = require("./Floor");
-const MapLayer = require("./MapLayer");
-const MapNode = require("./MapNode");
-const Place = require("./Place");
-const MapEdge = require("./MapEdge");
+const Buildings = require("./maps/building");
+const Floor = require("./maps/floors");
+const Map_Layers = require("./maps/map_layers");
+const Map_Nodes = require("./maps/map_nodes");
+const Place = require("./maps/places");
+const Map_Edge = require("./maps/map_edges");
+const User_Session = require("./users/user_sessions");
+const Teacher = require("./users/teachers");    
+
 
 // Building -> Floors
-Building.hasMany(Floor, {
+Buildings.hasMany(Floor, {
     foreignKey: "building_id",
     onDelete: "CASCADE"
 });
 
-Floor.belongsTo(Building, {
+Floor.belongsTo(Buildings, {
     foreignKey: "building_id"
 });
 
 // Floors -> Map Layers
-Floor.hasMany(MapLayer, {
+Floor.hasMany(Map_Layers, {
     foreignKey: "floor_id",
     onDelete: "CASCADE"
 });
 
-MapLayer.belongsTo(Floor, {
+// Floors -> Places
+Floor.hasMany(Place, {
+    foreignKey: "floor_id",
+    as: "places"
+});
+
+Place.belongsTo(Floor, {
+    foreignKey: "floor_id",
+    as: "floor"
+});
+
+Map_Layers.belongsTo(Floor, {
     foreignKey: "floor_id"
 });
 
 // Map Layers -> Map Nodes
-MapLayer.hasMany(MapNode, {
+Map_Layers.hasMany(Map_Nodes, {
     foreignKey: "map_layer_id",
     onDelete: "CASCADE"
 });
 
-MapNode.belongsTo(MapLayer, {
+Map_Nodes.belongsTo(Map_Layers, {
     foreignKey: "map_layer_id"
 });
 
 // Map Nodes -> Places
-MapNode.hasMany(Place, {
+Map_Nodes.hasMany(Place, {
     foreignKey: "node_id"
 });
 
-Place.belongsTo(MapNode, {
+Place.belongsTo(Map_Nodes, {
     foreignKey: "node_id"
+});
+
+// One place can be selected by multiple user sessions.
+Place.hasMany(User_Session, {
+    foreignKey: "destination_id",
+    as: "userSessions"
+});
+
+User_Session.belongsTo(Place, {
+    foreignKey: "destination_id",
+    as: "destination"
+});
+
+// Teacher and User Session relationship
+Teacher.hasMany(User_Session, {
+    foreignKey: "teacher_id",
+    as: "sessions"
+});
+
+User_Session.belongsTo(Teacher, {
+    foreignKey: "teacher_id",
+    as: "teacher"
 });
 
 // Map Nodes -> Map Edges (starting node)
-MapNode.hasMany(MapEdge, {
+Map_Nodes.hasMany(Map_Edge, {
     foreignKey: "from_node_id",
     as: "outgoingEdges"
 });
 
-MapEdge.belongsTo(MapNode, {
+Map_Edge.belongsTo(Map_Nodes, {
     foreignKey: "from_node_id",
     as: "fromNode"
 });
 
 // Map Nodes -> Map Edges (ending node)
-MapNode.hasMany(MapEdge, {
+Map_Nodes.hasMany(Map_Edge, {
     foreignKey: "to_node_id",
     as: "incomingEdges"
 });
 
-MapEdge.belongsTo(MapNode, {
+Map_Edge.belongsTo(Map_Nodes, {
     foreignKey: "to_node_id",
     as: "toNode"
 });
 
 module.exports = {
-    Building,
+    Buildings,
     Floor,
-    MapLayer,
-    MapNode,
+    Map_Layers,
+    Map_Nodes,
     Place,
-    MapEdge
+    Map_Edge,
+    User_Session,
+    Teacher
 };

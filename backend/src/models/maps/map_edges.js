@@ -1,5 +1,5 @@
 const { DataTypes } = require("sequelize");
-const sequelize = require("../config/database");
+const {sequelize} = require("../../config/database");
 
 const Map_Edge = sequelize.define("Map_Edge", {
     id: {

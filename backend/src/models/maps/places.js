@@ -1,5 +1,5 @@
 const { DataTypes } = require("sequelize");
-const sequelize = require("../config/database");
+const {sequelize} = require('../../config/database');
 
 const Place = sequelize.define("Place", {
     id: {
@@ -10,7 +10,11 @@ const Place = sequelize.define("Place", {
 
     node_id: {
         type: DataTypes.INTEGER,
-        allowNull: false
+        allowNull: true
+    },
+    floor_id:{
+        type: DataTypes.INTEGER,
+        allowNull: true
     },
 
     place_name: {
