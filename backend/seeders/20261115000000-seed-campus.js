@@ -437,8 +437,8 @@ module.exports = {
           code: 'BANZAL_ENTRANCE_1',
           place_name: 'Banzal Hall - Entrance 1',
           category: 'building',
-          latitude: 14.965948644611663,
-          longitude: 120.63519356036234,
+          latitude: 14.966000295166525,
+          longitude: 120.63518446787027,
           arrival_radius: 10,
         },
         {

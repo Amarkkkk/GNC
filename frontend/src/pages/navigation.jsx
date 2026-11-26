@@ -5,6 +5,8 @@ import useLiveLocation from "../hooks/useLiveLocation";
 import isInsideCampus from "../utils/isInsideCampus";
 import { CAMPUS_BOUNDARY } from "../config/campusGeoFence";
 
+import buildNavigationGraph from "../utils/buildNavigationGraph";
+
 import {
     getPlaces,
     getBuildings,
@@ -13,7 +15,15 @@ import {
     updateHeartbeat,
     verifyTeacher,
     getActiveTeachers,
-    getPlacesByFloor
+    getPlacesByFloor,
+    getBuildingEntrances,
+    getFloorConnections,
+    getMapLayers,
+    getMapLayerNodes,
+    getMapLayerEdges,
+    completeNavigationLog,
+    abandonNavigationLog,
+    createNavigationLog
 } from "../services/campusAPI";
 
 import OutdoorMap from "../components/map/OutdoorMap";
@@ -29,22 +39,6 @@ import calculateGPSDistance from "../utils/calculateGPSDistance";
 
 const BANZALI_BUILDING_ID = 9;
 
-// Entrance place IDs and their corresponding map nodes.
-const ENTRANCE_NODE_MAPPING = {
-    198: {
-        outdoorNodeId: 21,
-        indoorNodeId: 57
-    },
-    199: {
-        outdoorNodeId: 20,
-        indoorNodeId: 31
-    }
-};
-
-// ======================================
-// HELPER
-// ======================================
-
 // ======================================
 // HELPER: NORMALIZE API RESPONSES
 // ======================================
@@ -59,7 +53,6 @@ const normalizeArray = (response) => {
         return [];
     }
 
-    // Check common API response properties.
     const possibleKeys = [
         "rows",
         "buildings",
@@ -85,6 +78,10 @@ const normalizeArray = (response) => {
 
     return [];
 };
+
+// ======================================
+// NAVIGATION COMPONENT
+// ======================================
 
 export default function Navigation() {
 
@@ -115,16 +112,43 @@ export default function Navigation() {
     const [floors, setFloors] = useState([]);
 
     const [floorPlaces, setFloorPlaces] = useState([]);
-    const [loadingDestinations, setLoadingDestinations] = useState(false);
-
-    const [loadingPlaces, setLoadingPlaces] = useState(true);
-    const [loadingFloors, setLoadingFloors] = useState(false);
 
     const [selectedBuilding, setSelectedBuilding] = useState(null);
     const [selectedFloor, setSelectedFloor] = useState(null);
     const [selectedDestination, setSelectedDestination] = useState(null);
 
-    // Only use GPS-capable places for GPS navigation.
+    // ======================================
+    // BUILDING NAVIGATION DATA
+    // ======================================
+
+    const [buildingEntrances, setBuildingEntrances] = useState([]);
+    const [floorConnections, setFloorConnections] = useState([]);
+
+    const [buildingMapLayers, setBuildingMapLayers] = useState([]);
+    const [buildingMapNodes, setBuildingMapNodes] = useState([]);
+    const [buildingMapEdges, setBuildingMapEdges] = useState([]);
+
+
+    const [activeNavigationId, setActiveNavigationId] = useState(null);
+    const [creatingNavigation, setCreatingNavigation] = useState(false);    
+    // Complete graph containing indoor and entrance  connections.
+    const [navigationGraph, setNavigationGraph] = useState({
+        nodes: [],
+        edges: []
+    });
+
+    // ======================================
+    // LOADING STATES
+    // ======================================
+
+    const [loadingPlaces, setLoadingPlaces] = useState(true);
+    const [loadingFloors, setLoadingFloors] = useState(false);
+    const [loadingDestinations, setLoadingDestinations] = useState(false);
+
+    // ======================================
+    // NEAREST CAMPUS ENTRANCE
+    // ======================================
+
     const nearestEntrance = getNearestEntrance(location, gpsPlaces);
 
     // ======================================
@@ -141,11 +165,13 @@ export default function Navigation() {
 
                 setLoadingPlaces(true);
 
-                const [placesResponse, buildingsResponse] =
-                    await Promise.all([
-                        getPlaces(),
-                        getBuildings()
-                    ]);
+                const [
+                    placesResponse,
+                    buildingsResponse
+                ] = await Promise.all([
+                    getPlaces(),
+                    getBuildings()
+                ]);
 
                 const allPlaces = normalizeArray(placesResponse);
                 const allBuildings = normalizeArray(buildingsResponse);
@@ -174,10 +200,6 @@ export default function Navigation() {
 
                 setGpsPlaces(availableGPSPlaces);
 
-                console.log("ALL PLACES:", allPlaces);
-                console.log("GPS PLACES:", availableGPSPlaces);
-                console.log("BUILDINGS:", allBuildings);
-
             } catch (err) {
 
                 console.error("Failed to load campus data:", err);
@@ -201,6 +223,26 @@ export default function Navigation() {
     }, []);
 
     // ======================================
+    // RESET BUILDING NAVIGATION DATA
+    // ======================================
+
+    const resetBuildingNavigationData = () => {
+
+        setBuildingEntrances([]);
+        setFloorConnections([]);
+
+        setBuildingMapLayers([]);
+        setBuildingMapNodes([]);
+        setBuildingMapEdges([]);
+
+        setNavigationGraph({
+            nodes: [],
+            edges: []
+        });
+
+    };
+
+    // ======================================
     // SELECT BUILDING
     // ======================================
 
@@ -215,7 +257,11 @@ export default function Navigation() {
         // Reset previous selections.
         setSelectedFloor(null);
         setSelectedDestination(null);
+
         setFloors([]);
+        setFloorPlaces([]);
+
+        resetBuildingNavigationData();
 
         if (!building) return;
 
@@ -223,24 +269,185 @@ export default function Navigation() {
 
             setLoadingFloors(true);
 
-            const response = await getBuildingFloors(building.id);
-            const floorList = normalizeArray(response);
+            // ----------------------------------
+            // 1. GET BUILDING FLOORS
+            // ----------------------------------
+
+            const floorsResponse = await getBuildingFloors(building.id);
+            const floorList = normalizeArray(floorsResponse);
 
             setFloors(floorList);
 
-            console.log("SELECTED BUILDING:", building);
-            console.log("BUILDING ID:", building.id);
-            console.log("FLOORS RESPONSE:", response);
-            console.log("AVAILABLE FLOORS:", floorList);
+            // ----------------------------------
+            // 2. GET BUILDING ENTRANCES
+            // ----------------------------------
+
+            const entrancesResponse = await getBuildingEntrances(building.id);
+            const entranceList = normalizeArray(entrancesResponse);
+
+            setBuildingEntrances(entranceList);
+
+        
+
+            // ----------------------------------
+            // 3. GET FLOOR CONNECTIONS
+            // ----------------------------------
+
+            const connectionsResponse = await getFloorConnections(building.id);
+            const connectionList = normalizeArray(connectionsResponse);
+
+            setFloorConnections(connectionList);
+
+
+            // ----------------------------------
+            // 4. GET MAP LAYERS
+            // ----------------------------------
+
+            const layersResponse = await getMapLayers();
+            const allLayers = normalizeArray(layersResponse);
+
+            // Get only the map layers belonging
+            // to the selected building's floors.
+            const buildingFloorIds = floorList.map(
+                floor => Number(floor.id)
+            );
+
+            const buildingLayers = allLayers.filter(layer =>
+                buildingFloorIds.includes(Number(layer.floor_id))
+            );
+
+            setBuildingMapLayers(buildingLayers);
+
+       
+
+            // ----------------------------------
+            // 5. GET NODES AND EDGES FROM EACH FLOOR
+            // ----------------------------------
+
+            const mapData = await Promise.all(
+
+                buildingLayers.map(async (layer) => {
+
+                    const [
+                        nodesResponse,
+                        edgesResponse
+                    ] = await Promise.all([
+
+                        getMapLayerNodes(layer.id),
+                        getMapLayerEdges(layer.id)
+
+                    ]);
+
+                    return {
+                        layerId: layer.id,
+                        nodes: normalizeArray(nodesResponse),
+                        edges: normalizeArray(edgesResponse)
+                    };
+
+                })
+
+            );
+
+            // ----------------------------------
+            // 6. COMBINE ALL FLOOR NODES
+            // ----------------------------------
+
+            const combinedNodes = mapData.flatMap(
+                item => item.nodes
+            );
+
+            // ----------------------------------
+            // 7. COMBINE ALL FLOOR EDGES
+            // ----------------------------------
+
+            // Remove duplicate edges using their database IDs.
+            const combinedEdges = [
+
+                ...new Map(
+
+                    mapData
+                        .flatMap(item => item.edges)
+                        .map(edge => [
+                            Number(edge.id),
+                            edge
+                        ])
+
+                ).values()
+
+            ];
+
+            setBuildingMapNodes(combinedNodes);
+            setBuildingMapEdges(combinedEdges);
+
+            // ----------------------------------
+            // 8. GET OUTDOOR ENTRANCE NODES
+            // ----------------------------------
+
+            // Map Layer 1 is the outdoor campus map.
+            const outdoorNodesResponse = await getMapLayerNodes(1);
+
+            const outdoorNodes = normalizeArray(
+                outdoorNodesResponse
+            );
+
+            // Only retrieve outdoor nodes connected
+            // to the selected building's entrances.
+            const entranceNodeIds = entranceList.map(entrance =>
+                Number(entrance.outdoor_node_id)
+            );
+
+            const requiredOutdoorNodes = outdoorNodes.filter(node =>
+                entranceNodeIds.includes(Number(node.id))
+            );
+
+            // ----------------------------------
+            // 9. COMBINE OUTDOOR AND INDOOR NODES
+            // ----------------------------------
+
+            const allNavigationNodes = [
+
+                ...combinedNodes,
+                ...requiredOutdoorNodes
+
+            ];
+
+            // ----------------------------------
+            // 10. BUILD UNIFIED NAVIGATION GRAPH
+            // ----------------------------------
+
+            const graph = buildNavigationGraph({
+
+                nodes: allNavigationNodes,
+
+                edges: combinedEdges,
+
+                entrances: entranceList,
+
+                floorConnections: connectionList
+
+            });
+
+            setNavigationGraph(graph);
 
             if (floorList.length === 0) {
-                console.warn(`No floor found for ${building.name}`)
+
+                console.warn(
+                    `No floors found for ${building.name}`
+                );
+
             }
 
         } catch (err) {
 
-            console.error("Failed to load building floors:", err);
+            console.error(
+                "Failed to load building navigation data:",
+                err
+            );
+
             setFloors([]);
+            setFloorPlaces([]);
+
+            resetBuildingNavigationData();
 
         } finally {
 
@@ -255,26 +462,13 @@ export default function Navigation() {
     // ======================================
 
     const floorDestinations = floorPlaces;
-    // ======================================
-    // SELECT ROOM OR FACILITY
-    // ======================================
-
-    const handleDestinationSelect = (placeId) => {
-
-        const destination = floorDestinations.find(
-            place => Number(place.id) === Number(placeId)
-        );
-
-        setSelectedDestination(destination || null);
-
-        console.log("SELECTED DESTINATION:", destination);
-
-    };
 
     // ======================================
-    // GET ROOM OR FACILITY BY IT'S FLOOR
+    // SELECT FLOOR
     // ======================================
+
     const handleFloorSelect = async (floorId) => {
+
         const floor = floors.find(
             item => Number(item.id) === Number(floorId)
         );
@@ -286,6 +480,7 @@ export default function Navigation() {
         if (!floor) return;
 
         try {
+
             setLoadingDestinations(true);
 
             const response = await getPlacesByFloor(floor.id);
@@ -293,16 +488,36 @@ export default function Navigation() {
 
             setFloorPlaces(floorPlaceList);
 
-            console.log("SELECTED FLOOR:", floor);
-            console.log("PLACES FOR SELECTED FLOOR:", floorPlaceList);
+        } catch (err) {
 
-        } catch (error) {
-            console.error("Failed to load floor destinations:", error);
+            console.error(
+                "Failed to load floor destinations:",
+                err
+            );
+
             setFloorPlaces([]);
+
         } finally {
+
             setLoadingDestinations(false);
+
         }
+
     };
+
+    // ======================================
+    // SELECT ROOM OR FACILITY
+    // ======================================
+
+    
+const handleDestinationSelect = (placeId) => {
+
+    const destination = floorDestinations.find(
+        place => Number(place.id) === Number(placeId)
+    );
+
+    setSelectedDestination(destination || null);
+};
 
 
     // ======================================
@@ -341,8 +556,10 @@ export default function Navigation() {
             const trimmedName = displayName.trim();
 
             const session = await createUserSession({
+
                 display_name: trimmedName || null,
                 user_type: userType
+
             });
 
             const token = session.session_token;
@@ -351,7 +568,12 @@ export default function Navigation() {
             sessionStorage.setItem("gnc_user_type", userType);
 
             if (trimmedName) {
-                sessionStorage.setItem("gnc_display_name", trimmedName);
+
+                sessionStorage.setItem(
+                    "gnc_display_name",
+                    trimmedName
+                );
+
             }
 
             setSessionToken(token);
@@ -520,79 +742,160 @@ export default function Navigation() {
     // START OUTDOOR NAVIGATION
     // ======================================
 
-    const startOutdoorNavigation = () => {
+   const startOutdoorNavigation = async () => {
 
-        // unavailable nodes has warnings
-        if(!selectedDestination?.node_id){
-            alert("This destination has no assigned map nodes yet!")
-            return;
+    if (!selectedDestination) {
+        alert("Please select a room or facility first.");
+        return;
+    }
+
+    if (!selectedDestination.node_id) {
+        alert("This destination has no assigned map node yet.");
+        return;
+    }
+
+    if (!location) {
+        alert("Waiting for GPS location.");
+        return;
+    }
+
+    // Only Banzali Hall is configured for this stage.
+    if (
+        !selectedBuilding ||
+        Number(selectedBuilding.id) !== BANZALI_BUILDING_ID
+    ) {
+        alert("This building is not configured for navigation yet.");
+        return;
+    }
+
+    const userLat = Number(
+        location.lat ?? location.latitude
+    );
+
+    const userLng = Number(
+        location.lng ?? location.longitude
+    );
+
+    if (
+        !Number.isFinite(userLat) ||
+        !Number.isFinite(userLng)
+    ) {
+        alert("Your GPS coordinates are invalid.");
+        return;
+    }
+
+    // ----------------------------------
+    // CHECK SESSION TOKEN
+    // ----------------------------------
+
+    if (!sessionToken) {
+        alert("Session not found. Please restart your session.");
+        return;
+    }
+
+    // ----------------------------------
+    // FIND AVAILABLE ENTRANCES FROM DATABASE
+    // ----------------------------------
+
+    const availableEntrances = buildingEntrances
+
+        .filter(entrance => entrance.is_active)
+
+        .map(entrance => {
+
+            const gpsPlace = gpsPlaces.find(place =>
+                Number(place.id) === Number(entrance.place_id)
+            );
+
+            if (!gpsPlace) return null;
+
+            const distance = calculateGPSDistance(
+                userLat,
+                userLng,
+                Number(gpsPlace.latitude),
+                Number(gpsPlace.longitude)
+            );
+
+            return {
+                ...gpsPlace,
+                distance,
+                entranceId: entrance.id,
+                outdoorNodeId: entrance.outdoor_node_id,
+                indoorNodeId: entrance.indoor_node_id,
+                entranceName: entrance.entrance_name,
+                entranceFloorId: entrance.floor_id
+            };
+
+        })
+
+        .filter(Boolean)
+
+        .sort((a, b) => a.distance - b.distance);
+
+    const nearest = availableEntrances[0];
+
+    if (!nearest) {
+        alert(
+            "No configured GPS entrance was found for this building."
+        );
+        return;
+    }
+
+    // ----------------------------------
+    // CREATE NAVIGATION LOG
+    // ----------------------------------
+
+    try {
+
+        setCreatingNavigation(true);
+
+        const navigation = await createNavigationLog(
+            sessionToken,
+            selectedDestination.id
+        );
+
+        console.log("NAVIGATION LOG CREATED:", navigation);
+
+        if (!navigation?.id) {
+            throw new Error(
+                "Navigation log was created but no ID was returned."
+            );
         }
 
-        if (!selectedDestination) {
-            alert("Please select a room or facility first.");
-            return;
-        }
+        setActiveNavigationId(navigation.id);
 
-        if (!location) {
-            alert("Waiting for GPS location.");
-            return;
-        }
+        // ----------------------------------
+        // START NAVIGATION
+        // ----------------------------------
 
-        // Only Banzali Hall is configured in this implementation.
-        if (
-            !selectedBuilding ||
-            Number(selectedBuilding.id) !== BANZALI_BUILDING_ID
-        ) {
-            alert("This building is not configured for navigation yet.");
-            return;
-        }
-
-        const userLat = Number(location.lat ?? location.latitude);
-        const userLng = Number(location.lng ?? location.longitude);
-
-        // Find the two Banzali Hall entrances.
-        const entrances = gpsPlaces
-            .filter(place =>
-                ENTRANCE_NODE_MAPPING[Number(place.id)]
-            )
-            .map(place => {
-
-                const distance = calculateGPSDistance(
-                    userLat,
-                    userLng,
-                    Number(place.latitude),
-                    Number(place.longitude)
-                );
-
-                return {
-                    ...place,
-                    distance,
-                    ...ENTRANCE_NODE_MAPPING[Number(place.id)]
-                };
-
-            })
-            .sort((a, b) => a.distance - b.distance);
-
-        const nearest = entrances[0];
-
-        if (!nearest) {
-            alert("Banzali Hall entrances could not be found.");
-            return;
-        }
-
-        // Lock the selected entrance for this navigation session.
         setSelectedEntrance(nearest);
+
         setNearbyBuildingEntrance(null);
+
         setIndoorStartNodeId(null);
+
         setIndoorMode(false);
 
         setNavigationStage("outdoor");
 
-        console.log("OUTDOOR DESTINATION:", nearest);
-        console.log("SELECTED ROOM:", selectedDestination);
+    } catch (error) {
 
-    };
+        console.error(
+            "FAILED TO START NAVIGATION:",
+            error
+        );
 
+        alert(
+            error.message || "Unable to start navigation. Please try again."
+        );
+
+    } finally {
+
+        setCreatingNavigation(false);
+
+    }
+
+};
     // ======================================
     // DETECT ARRIVAL AT SELECTED ENTRANCE
     // ======================================
@@ -606,25 +909,37 @@ export default function Navigation() {
             !isInside ||
             indoorMode
         ) {
+
             setNearbyBuildingEntrance(null);
             return;
+
         }
 
-        const userLat = Number(location.lat ?? location.latitude);
-        const userLng = Number(location.lng ?? location.longitude);
+        const userLat = Number(
+            location.lat ?? location.latitude
+        );
+
+        const userLng = Number(
+            location.lng ?? location.longitude
+        );
 
         if (
             !Number.isFinite(userLat) ||
             !Number.isFinite(userLng)
         ) {
+
             return;
+
         }
 
         const distance = calculateGPSDistance(
+
             userLat,
             userLng,
+
             Number(selectedEntrance.latitude),
             Number(selectedEntrance.longitude)
+
         );
 
         const arrivalRadius =
@@ -633,8 +948,11 @@ export default function Navigation() {
         if (distance <= arrivalRadius) {
 
             setNearbyBuildingEntrance({
+
                 ...selectedEntrance,
+
                 distance
+
             });
 
         } else {
@@ -660,17 +978,13 @@ export default function Navigation() {
         if (!nearbyBuildingEntrance) return;
 
         setIndoorStartNodeId(
-            nearbyBuildingEntrance.indoorNodeId
+            Number(nearbyBuildingEntrance.indoorNodeId)
         );
 
         setIndoorMode(true);
         setNavigationStage("indoor");
-        setNearbyBuildingEntrance(null);
 
-        console.log(
-            "INDOOR START NODE:",
-            nearbyBuildingEntrance.indoorNodeId
-        );
+        setNearbyBuildingEntrance(null);
 
     };
 
@@ -693,125 +1007,181 @@ export default function Navigation() {
     // STOP NAVIGATION
     // ======================================
 
-    const stopNavigation = () => {
+    const stopNavigation = async () => {
 
-        setNavigationStage("idle");
+        try {
+            if(sessionToken && activeNavigationId){
+                await abandonNavigationLog(
+                    sessionToken,
+                    activeNavigationId
+                );
+            }
+        } catch (err) {
+            console.error("Failed to abandoned navigation log", err);
+        } finally {
+            setNavigationStage("idle");
+            setActiveNavigationId(null);
+            setSelectedEntrance(null);
+            setNearbyBuildingEntrance(null);
 
-        setSelectedEntrance(null);
-        setNearbyBuildingEntrance(null);
-
-        setIndoorStartNodeId(null);
-        setIndoorMode(false);
-
+            setIndoorStartNodeId(null);
+            setIndoorMode(false);
+        }
     };
 
     // ======================================
     // SESSION SETUP SCREEN
     // ======================================
 
+
+    // ======================================
+    // WELCOME / CREATE USER SESSION
+    // ======================================
+
     if (!sessionReady) {
-
         return (
+            <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8">
+                <div className="w-full max-w-lg">
 
-            <div>
+                    <div className="overflow-hidden rounded-3xl bg-white shadow-xl ring-1 ring-slate-200">
 
-                <h2>Welcome to GNC Campus Locator</h2>
+                        {/* HEADER */}
 
-                <p>
-                    Please select your user type before using
-                    the campus locator.
-                </p>
+                        <div className="bg-blue-700 px-6 py-10 text-center text-white">
+                            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 text-3xl font-bold">
+                                G
+                            </div>
 
-                <form onSubmit={handleCreateSession}>
+                            <h1 className="mt-5 text-2xl font-bold">
+                                Welcome to GNC
+                            </h1>
 
-                    <div>
+                            <p className="mt-2 text-sm text-blue-100">
+                                Mobile-Based Campus Locator
+                            </p>
+                        </div>
 
-                        <label htmlFor="userType">
-                            User Type
-                        </label>
+                        {/* FORM */}
 
-                        <select
-                            id="userType"
-                            value={userType}
-                            onChange={event =>
-                                setUserType(event.target.value)
-                            }
-                        >
+                        <div className="p-6 sm:p-8">
+                            <h2 className="text-xl font-bold text-slate-900">
+                                Let's get started!
+                            </h2>
 
-                            <option value="anonymous">
-                                Anonymous / Guest
-                            </option>
+                            <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                                Select your user type to access the campus locator and find your desired destination.
+                            </p>
 
-                            <option value="student">
-                                Student
-                            </option>
+                            <form
+                                onSubmit={handleCreateSession}
+                                className="mt-7 space-y-5"
+                            >
 
-                            <option value="teacher">
-                                Teacher
-                            </option>
+                                {/* USER TYPE */}
 
-                            <option value="visitor">
-                                Visitor
-                            </option>
+                                <div className="space-y-2">
+                                    <label
+                                        htmlFor="userType"
+                                        className="block text-sm font-semibold text-slate-700"
+                                    >
+                                        User Type
+                                    </label>
 
-                            <option value="parent">
-                                Parent
-                            </option>
+                                    <select
+                                        id="userType"
+                                        value={userType}
+                                        onChange={event =>
+                                            setUserType(event.target.value)
+                                        }
+                                        className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                    >
+                                        <option value="anonymous">
+                                            Anonymous / Guest
+                                        </option>
 
-                            <option value="personnel">
-                                School Personnel
-                            </option>
+                                        <option value="student">
+                                            Student
+                                        </option>
 
-                        </select>
+                                        <option value="teacher">
+                                            Teacher
+                                        </option>
 
+                                        <option value="visitor">
+                                            Visitor
+                                        </option>
+
+                                        <option value="parent">
+                                            Parent
+                                        </option>
+
+                                        <option value="personnel">
+                                            School Personnel
+                                        </option>
+                                    </select>
+                                </div>
+
+                                {/* DISPLAY NAME */}
+
+                                <div className="space-y-2">
+                                    <label
+                                        htmlFor="displayName"
+                                        className="block text-sm font-semibold text-slate-700"
+                                    >
+                                        Name
+                                        <span className="ml-2 font-normal text-slate-400">
+                                            (Optional)
+                                        </span>
+                                    </label>
+
+                                    <input
+                                        id="displayName"
+                                        type="text"
+                                        value={displayName}
+                                        onChange={event =>
+                                            setDisplayName(event.target.value)
+                                        }
+                                        maxLength={100}
+                                        placeholder="Enter your name"
+                                        required={userType === "teacher"}
+                                        className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                    />
+
+                                    {userType === "teacher" && (
+                                        <p className="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+                                            Please enter your registered full name to verify your GNC teacher account.
+                                        </p>
+                                    )}
+                                </div>
+
+                                {/* SUBMIT */}
+
+                                <button
+                                    type="submit"
+                                    disabled={creatingSession}
+                                    className="w-full rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {creatingSession
+                                        ? "Creating Session..."
+                                        : "Continue to Campus Locator →"}
+                                </button>
+
+                            </form>
+
+                            {sessionError && (
+                                <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                                    {sessionError}
+                                </div>
+                            )}
+
+                            <p className="mt-6 text-center text-xs text-slate-400">
+                                Guagua National Colleges, Inc.
+                            </p>
+                        </div>
                     </div>
-
-                    <div>
-
-                        <label htmlFor="displayName">
-                            Name (Optional)
-                        </label>
-
-                        <input
-                            id="displayName"
-                            type="text"
-                            value={displayName}
-                            onChange={event =>
-                                setDisplayName(event.target.value)
-                            }
-                            maxLength={100}
-                            placeholder="Enter your name"
-                            required={userType === "teacher"}
-                        />
-
-                    </div>
-
-                    {userType === "teacher" && (
-
-                        <p>
-                            Enter your registered full name
-                            to verify your GNC teacher account.
-                        </p>
-
-                    )}
-
-                    <button
-                        type="submit"
-                        disabled={creatingSession}
-                    >
-                        {creatingSession
-                            ? "Creating Session..."
-                            : "Continue"}
-                    </button>
-
-                </form>
-
-                {sessionError && <p>{sessionError}</p>}
-
-            </div>
-
+                </div>
+            </main>
         );
-
     }
 
     // ======================================
@@ -819,19 +1189,48 @@ export default function Navigation() {
     // ======================================
 
     if (!location) {
-
         return (
+            <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+                <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
 
-            <div>
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-blue-50">
+                        <svg
+                            className="h-8 w-8 animate-pulse text-blue-600"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                        >
+                            <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth="2"
+                                d="M12 2v2m0 16v2m10-10h-2M4 12H2m17.07-7.07-1.42 1.42M6.35 17.65l-1.42 1.42m12.14 0-1.42-1.42M6.35 6.35 4.93 4.93"
+                            />
+                            <circle cx="12" cy="12" r="5" strokeWidth="2" />
+                        </svg>
+                    </div>
 
-                <p>Waiting for GPS location...</p>
+                    <h2 className="mt-5 text-xl font-bold text-slate-900">
+                        Locating Your Position
+                    </h2>
 
-                {error && <p>{error}</p>}
+                    <p className="mt-2 text-sm leading-relaxed text-slate-500">
+                        Please allow location access. The campus locator is determining whether you are inside or outside GNC.
+                    </p>
 
-            </div>
+                    <div className="mt-6 h-2 overflow-hidden rounded-full bg-slate-100">
+                        <div className="h-full w-1/2 animate-pulse rounded-full bg-blue-600" />
+                    </div>
 
+                    {error && (
+                        <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                            {error}
+                        </div>
+                    )}
+
+                </div>
+            </main>
         );
-
     }
 
     // ======================================
@@ -839,341 +1238,553 @@ export default function Navigation() {
     // ======================================
 
     return (
+        <main className="min-h-screen bg-slate-50 px-4 py-5 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-7xl space-y-6">
 
-        <div>
+                {/* HEADER */}
 
-            <h3>
-                Status: {isInside ? "Inside GNC" : "Outside GNC"}
-            </h3>
+                <header className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center sm:justify-between">
 
-            <p>
-                User Type: {sessionStorage.getItem("gnc_user_type")}
-            </p>
+                    <div className="flex items-center gap-3">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600 text-2xl font-bold text-white">
+                            G
+                        </div>
 
-            {teacherMessage && <p>{teacherMessage}</p>}
+                        <div>
+                            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
+                                GNC Campus Locator
+                            </h1>
+                            <p className="text-sm text-slate-500">
+                                Find your destination with ease.
+                            </p>
+                        </div>
+                    </div>
 
-            {/* ======================================
-                BUILDING SELECTION
-            ====================================== */}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold ${
+                            isInside
+                                ? "bg-green-50 text-green-700"
+                                : "bg-amber-50 text-amber-700"
+                        }`}>
+                            <span className={`h-2 w-2 rounded-full ${
+                                isInside ? "bg-green-500" : "bg-amber-500"
+                            }`} />
+                            {isInside ? "Inside GNC" : "Outside GNC"}
+                        </span>
 
-            <section>
+                        <span className="rounded-full bg-blue-50 px-3 py-2 text-xs font-semibold capitalize text-blue-700">
+                            {sessionStorage.getItem("gnc_user_type") || "Guest"}
+                        </span>
+                    </div>
+                </header>
 
-                <h3>Select Building</h3>
+                {/* TEACHER MESSAGE */}
 
-                <select
-                    value={selectedBuilding?.id || ""}
-                    onChange={event =>
-                        handleBuildingSelect(event.target.value)
-                    }
-                    disabled={loadingPlaces || navigationStage !== "idle"}
-                >
+                {teacherMessage && (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
+                        {teacherMessage}
+                    </div>
+                )}
 
-                    <option value="">
-                        -- Select a building --
-                    </option>
+                {/* DESTINATION SELECTION */}
 
-                    {buildings.map(building => (
+                <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
 
-                        <option
-                            key={building.id}
-                            value={building.id}
-                        >
-                            {building.name}
-                        </option>
+                    <div className="mb-6">
+                        <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
+                            Plan Your Visit
+                        </p>
 
-                    ))}
+                        <h2 className="mt-1 text-xl font-bold text-slate-900">
+                            Where would you like to go?
+                        </h2>
 
-                </select>
+                        <p className="mt-1 text-sm text-slate-500">
+                            Choose a building, floor, and destination.
+                        </p>
+                    </div>
 
-            </section>
+                    <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
 
-            {/* ======================================
-                FLOOR SELECTION
-            ====================================== */}
+                        {/* BUILDING */}
 
-            {selectedBuilding && (
+                        <div className="space-y-2">
+                            <label className="block text-sm font-semibold text-slate-700">
+                                <span className="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                                    1
+                                </span>
+                                Select Building
+                            </label>
 
-                <section>
-
-                    <h3>Select Floor</h3>
-
-                    {loadingFloors ? (
-
-                        <p>Loading floors...</p>
-
-                    ) : (
-
-                        <select
-                            value={selectedFloor?.id || ""}
-                            onChange={event =>
-                                handleFloorSelect(event.target.value)
-                            }
-                            disabled={navigationStage !== "idle"}
-                        >
-
-                            <option value="">
-                                -- Select a floor --
-                            </option>
-
-                            {floors.map(floor => (
-
-                                <option
-                                    key={floor.id}
-                                    value={floor.id}
-                                >
-                                    {floor.name || 
-                                        (floor.number
-                                            ? `Floor ${floor.number}`
-                                            : `Floor ${floor.id}`
-                                        )}
+                            <select
+                                value={selectedBuilding?.id || ""}
+                                onChange={event =>
+                                    handleBuildingSelect(event.target.value)
+                                }
+                                disabled={
+                                    loadingPlaces ||
+                                    navigationStage !== "idle"
+                                }
+                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                            >
+                                <option value="">
+                                    -- Select a building --
                                 </option>
 
-                            ))}
+                                {buildings.map(building => (
+                                    <option
+                                        key={building.id}
+                                        value={building.id}
+                                    >
+                                        {building.name}
+                                    </option>
+                                ))}
+                            </select>
 
-                        </select>
+                            {loadingPlaces && (
+                                <p className="text-xs text-blue-600">
+                                    Loading buildings...
+                                </p>
+                            )}
+                        </div>
 
-                    )}
+                        {/* FLOOR */}
 
-                </section>
+                        <div className="space-y-2">
+                            <label className="block text-sm font-semibold text-slate-700">
+                                <span className="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                                    2
+                                </span>
+                                Select Floor
+                            </label>
 
-            )}
-
-            {/* ======================================
-                ROOM / FACILITY SELECTION
-            ====================================== */}
-
-            {selectedFloor && (
-
-                <section>
-
-                    <h3>Select Room or Facility</h3>
-
-                    <select
-                        value={selectedDestination?.id || ""}
-                        onChange={event =>
-                            handleDestinationSelect(event.target.value)
-                        }
-                        disabled={loadingDestinations || navigationStage !== "idle"}
-                    >
-
-                        <option value="">
-                            {loadingDestinations 
-                                ? "Loading destinations..." 
-                                : "-- Select a destinations --"}
-                        </option>
-
-                        {floorDestinations.map(place => (
-
-                            <option
-                                key={place.id}
-                                value={place.id}
+                            <select
+                                value={selectedFloor?.id || ""}
+                                onChange={event =>
+                                    handleFloorSelect(event.target.value)
+                                }
+                                disabled={
+                                    !selectedBuilding ||
+                                    loadingFloors ||
+                                    navigationStage !== "idle"
+                                }
+                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
                             >
-                                {place.place_name}
-                                {!place.node_id ? "(Navigation unavailable)":""}
-                            </option>
+                                <option value="">
+                                    {loadingFloors
+                                        ? "Loading floors..."
+                                        : "-- Select a floor --"}
+                                </option>
 
-                        ))}
+                                {floors.map(floor => (
+                                    <option
+                                        key={floor.id}
+                                        value={floor.id}
+                                    >
+                                        {floor.name ||
+                                            (floor.number
+                                                ? `Floor ${floor.number}`
+                                                : `Floor ${floor.id}`)
+                                        }
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-                    </select>
+                        {/* DESTINATION */}
 
-                    {!loadingDestinations && floorDestinations.length === 0 && (
-                        <p>No destinations with assigned map nodes found.</p>
-                    )}
+                        <div className="space-y-2">
+                            <label className="block text-sm font-semibold text-slate-700">
+                                <span className="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                                    3
+                                </span>
+                                Select Destination
+                            </label>
 
-                </section>
+                            <select
+                                value={selectedDestination?.id || ""}
+                                onChange={event =>
+                                    handleDestinationSelect(event.target.value)
+                                }
+                                disabled={
+                                    !selectedFloor ||
+                                    loadingDestinations ||
+                                    navigationStage !== "idle"
+                                }
+                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                            >
+                                <option value="">
+                                    {loadingDestinations
+                                        ? "Loading destinations..."
+                                        : "-- Select a destination --"}
+                                </option>
 
-            )}
+                                {floorDestinations.map(place => (
+                                    <option
+                                        key={place.id}
+                                        value={place.id}
+                                    >
+                                        {place.place_name}
+                                        {!place.node_id
+                                            ? " (Navigation unavailable)"
+                                            : ""}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
 
-            {/* ======================================
-                SELECTED DESTINATION INFORMATION
-            ====================================== */}
+                    </div>
 
-            {selectedDestination && (
-
-                <section>
-
-                    <h3>Selected Destination</h3>
-
-                    <p>
-                        Building: {selectedBuilding?.name}
-                    </p>
-
-                    <p>
-                        Floor: {selectedFloor?.name}
-                    </p>
-
-                    <p>
-                        Destination: {selectedDestination.place_name}
-                    </p>
-
-                    <p>
-                        Indoor Node ID: {selectedDestination.node_id}
-                    </p>
-
-                </section>
-
-            )}
-
-            {/* ======================================
-                START OUTDOOR NAVIGATION
-            ====================================== */}
-
-            {navigationStage === "idle" && selectedDestination && (
-
-                <button onClick={startOutdoorNavigation}>
-                    Start Navigation
-                </button>
-
-            )}
-
-            {/* ======================================
-                OUTDOOR NAVIGATION INFORMATION
-            ====================================== */}
-
-            {navigationStage === "outdoor" && selectedEntrance && (
-
-                <section>
-
-                    <h3>Outdoor Navigation</h3>
-
-                    <p>
-                        Destination: {selectedDestination?.place_name}
-                    </p>
-
-                    <p>
-                        Navigate to: {selectedEntrance.place_name}
-                    </p>
-
-                    <p>
-                        Outdoor destination node: {selectedEntrance.outdoorNodeId}
-                    </p>
-
-                    <p>
-                        Indoor starting node: {selectedEntrance.indoorNodeId}
-                    </p>
-
-                    <button onClick={stopNavigation}>
-                        Stop Navigation
-                    </button>
+                    {!loadingDestinations &&
+                        selectedFloor &&
+                        floorDestinations.length === 0 && (
+                            <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-700">
+                                No destinations with assigned map nodes found.
+                            </p>
+                        )}
 
                 </section>
 
-            )}
+                {/* SELECTED DESTINATION */}
 
-            {/* ======================================
-                ENTER BUILDING BUTTON
-            ====================================== */}
+                {selectedDestination && (
+                    <section className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm">
 
-            {nearbyBuildingEntrance && !indoorMode && (
+                        <div className="border-b border-blue-100 bg-blue-50 px-5 py-4">
+                            <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                                Selected Destination
+                            </p>
 
-                <section
-                    style={{
-                        padding: "15px",
-                        margin: "15px 0",
-                        border: "1px solid #16a34a",
-                        borderRadius: "8px"
-                    }}
-                >
+                            <h2 className="mt-1 text-lg font-bold text-slate-900">
+                                {selectedDestination.place_name}
+                            </h2>
+                        </div>
 
-                    <h3>Banzali Hall Entrance Detected</h3>
+                        <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3">
 
-                    <p>
-                        You are near:
-                        {" "}
-                        <strong>
-                            {nearbyBuildingEntrance.place_name}
-                        </strong>
-                    </p>
+                            <div>
+                                <p className="text-xs text-slate-500">
+                                    Building
+                                </p>
+                                <p className="mt-1 font-semibold text-slate-800">
+                                    {selectedBuilding?.name || "Not selected"}
+                                </p>
+                            </div>
 
-                    <p>
-                        Distance: {
-                            nearbyBuildingEntrance.distance.toFixed(2)
-                        } meters
-                    </p>
+                            <div>
+                                <p className="text-xs text-slate-500">
+                                    Floor
+                                </p>
+                                <p className="mt-1 font-semibold text-slate-800">
+                                    {selectedFloor?.name ||
+                                        (selectedFloor?.number
+                                            ? `Floor ${selectedFloor.number}`
+                                            : "Not selected")}
+                                </p>
+                            </div>
 
-                    <button onClick={handleEnterBuilding}>
-                        Enter Banzali Hall
-                    </button>
+                            <div>
+                                <p className="text-xs text-slate-500">
+                                    Indoor Node ID
+                                </p>
+                                <p className="mt-1 font-semibold text-slate-800">
+                                    {selectedDestination.node_id || "Not assigned"}
+                                </p>
+                            </div>
 
+                        </div>
+                    </section>
+                )}
+
+                {/* START NAVIGATION */}
+
+                {navigationStage === "idle" && selectedDestination && (
+                    <div className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-slate-900 p-5 sm:flex-row sm:items-center">
+
+                        <div>
+                            <h3 className="font-bold text-white">
+                                Ready to navigate?
+                            </h3>
+
+                            <p className="mt-1 text-sm text-slate-300">
+                                Start your journey to {selectedDestination.place_name}.
+                            </p>
+                        </div>
+
+                        <button
+                            onClick={startOutdoorNavigation}
+                            disabled={creatingNavigation}
+                            className="w-full rounded-xl bg-blue-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-blue-400 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+                        >
+                            {creatingNavigation
+                                ? "Starting Navigation..."
+                                : "Start Navigation →"}
+                        </button>
+                    </div>
+                )}
+
+                {/* OUTDOOR NAVIGATION */}
+
+                {navigationStage === "outdoor" && selectedEntrance && (
+                    <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
+
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+                                    OUTDOOR NAVIGATION
+                                </span>
+
+                                <h3 className="mt-3 text-lg font-bold text-slate-900">
+                                    Proceed to Building Entrance
+                                </h3>
+
+                                <p className="mt-1 text-sm text-slate-500">
+                                    Follow the campus map to reach your building.
+                                </p>
+                            </div>
+
+                            <span className="rounded-full bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">
+                                Navigation Active
+                            </span>
+                        </div>
+
+                        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+                            <div className="rounded-xl bg-slate-50 p-4">
+                                <p className="text-xs text-slate-500">
+                                    Final Destination
+                                </p>
+                                <p className="mt-1 font-bold text-slate-900">
+                                    {selectedDestination?.place_name}
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl bg-blue-50 p-4">
+                                <p className="text-xs text-blue-600">
+                                    Navigate to Entrance
+                                </p>
+                                <p className="mt-1 font-bold text-blue-900">
+                                    {selectedEntrance.place_name}
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl border border-slate-200 p-4">
+                                <p className="text-xs text-slate-500">
+                                    Outdoor Destination Node
+                                </p>
+                                <p className="mt-1 font-semibold text-slate-800">
+                                    {selectedEntrance.outdoorNodeId}
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl border border-slate-200 p-4">
+                                <p className="text-xs text-slate-500">
+                                    Indoor Starting Node
+                                </p>
+                                <p className="mt-1 font-semibold text-slate-800">
+                                    {selectedEntrance.indoorNodeId}
+                                </p>
+                            </div>
+
+                        </div>
+
+                        <button
+                            onClick={stopNavigation}
+                            className="mt-5 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+                        >
+                            Stop Navigation
+                        </button>
+
+                    </section>
+                )}
+
+                {/* BUILDING ENTRANCE DETECTED */}
+
+                {nearbyBuildingEntrance && !indoorMode && (
+                    <section className="rounded-2xl border border-green-200 bg-green-50 p-5 shadow-sm">
+
+                        <div className="flex items-start gap-3">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-600 text-xl font-bold text-white">
+                                ✓
+                            </div>
+
+                            <div>
+                                <h3 className="font-bold text-green-900">
+                                    Building Entrance Detected!
+                                </h3>
+
+                                <p className="mt-1 text-sm text-green-800">
+                                    You are near{" "}
+                                    <strong>
+                                        {nearbyBuildingEntrance.place_name}
+                                    </strong>.
+                                </p>
+
+                                <p className="mt-2 text-xs text-green-700">
+                                    Distance: {
+                                        nearbyBuildingEntrance.distance.toFixed(2)
+                                    } meters
+                                </p>
+                            </div>
+                        </div>
+
+                        <button
+                            onClick={handleEnterBuilding}
+                            className="mt-4 w-full rounded-xl bg-green-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-green-700 sm:w-auto"
+                        >
+                            Enter Banzali Hall →
+                        </button>
+
+                    </section>
+                )}
+
+                {/* MAP */}
+
+                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+                        <div>
+                            <h2 className="font-bold text-slate-900">
+                                {indoorMode
+                                    ? "Indoor Campus Map"
+                                    : isInside
+                                        ? "Campus Map"
+                                        : "Outdoor Map"}
+                            </h2>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                                {indoorMode
+                                    ? "View your indoor navigation route."
+                                    : isInside
+                                        ? "Explore the GNC campus."
+                                        : "View your location and nearby campus entrances."}
+                            </p>
+                        </div>
+
+                        <span className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600">
+                            {indoorMode
+                                ? "Indoor"
+                                : isInside
+                                    ? "Campus"
+                                    : "Outdoor"}
+                        </span>
+                    </div>
+
+                    <div className="p-2 sm:p-3">
+
+                        {indoorMode ? (
+
+                            <IndoorMap
+                                initialNodeId={indoorStartNodeId}
+                                destination={selectedDestination}
+                                floor={selectedFloor}
+                                location={location}
+                                navigationGraph={navigationGraph}
+                                mapLayers={buildingMapLayers}
+                                onExit={handleExitBuilding}
+                                onDestinationReached={async (reachedDestination) => {
+                                    try {
+                                        if (sessionToken && activeNavigationId) {
+                                            await completeNavigationLog(
+                                                sessionToken,
+                                                activeNavigationId
+                                            );
+                                        }
+
+                                        console.log(
+                                            "Navigation completed:",
+                                            reachedDestination?.place_name
+                                        );
+                                    } catch (error) {
+                                        console.error(
+                                            "Failed to complete navigation log:",
+                                            error
+                                        );
+
+                                        alert(
+                                            "Your arrival was confirmed, but the navigation record could not be updated."
+                                        );
+                                    } finally {
+                                        setActiveNavigationId(null);
+                                        stopNavigation();
+                                    }
+                                }}
+                            />
+
+                        ) : isInside ? (
+
+                            <CampusMap
+                                location={location}
+                                teachers={activeTeachers}
+                                selectedBuilding={selectedBuilding}
+                                selectedFloor={selectedFloor}
+                                selectedDestination={selectedDestination}
+                                outdoorDestination={selectedEntrance}
+                                navigationStage={navigationStage}
+                            />
+
+                        ) : (
+
+                            <OutdoorMap
+                                location={location}
+                                places={gpsPlaces}
+                                selectedDestination={
+                                    navigationStage === "outdoor"
+                                        ? selectedEntrance
+                                        : null
+                                }
+                                onDestinationSelect={setSelectedEntrance}
+                            />
+
+                        )}
+
+                    </div>
                 </section>
 
-            )}
+                {/* NEAREST CAMPUS ENTRANCE */}
 
-            {/* ======================================
-                CAMPUS / OUTDOOR / INDOOR MAP
-            ====================================== */}
+                {nearestEntrance && (
+                    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
 
-            {indoorMode ? (
+                        <h3 className="font-bold text-slate-900">
+                            Nearest GNC Entrance
+                        </h3>
 
-                <IndoorMap
-                    initialNodeId={indoorStartNodeId}
-                    destination={selectedDestination}
-                    floor={selectedFloor}
-                    location={location}
-                    onExit={handleExitBuilding}
-                    onDestinationReached={(reachedDestination) => {
-                        console.log("DESTINATION REACHED:", reachedDestination);
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <p className="font-semibold text-slate-800">
+                                    {nearestEntrance.place_name}
+                                </p>
 
-                        // Stop the current navigation after arrival.
-                        stopNavigation();
-                    }}
-                />
+                                <p className="mt-1 text-xs text-slate-500">
+                                    Nearest entrance based on your GPS location.
+                                </p>
+                            </div>
 
-            ) : isInside ? (
+                            <span className="rounded-full bg-blue-50 px-4 py-2 text-sm font-bold text-blue-700">
+                                {nearestEntrance.distance.toFixed(2)} m
+                            </span>
+                        </div>
 
-                <CampusMap
-                    location={location}
-                    teachers={activeTeachers}
-                    selectedBuilding={selectedBuilding}
-                    selectedFloor={selectedFloor}
-                    selectedDestination={selectedDestination}
-                    outdoorDestination={selectedEntrance}
-                    navigationStage={navigationStage}
-                />
+                    </section>
+                )}
 
-            ) : (
+                {/* ERROR */}
 
-                <OutdoorMap
-                    location={location}
-                    places={gpsPlaces}
-                    selectedDestination={
-                        navigationStage === "outdoor"
-                            ? selectedEntrance
-                            : null
-                    }
-                    onDestinationSelect={setSelectedEntrance}
-                />
+                {error && (
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                        {error}
+                    </div>
+                )}
 
-            )}
+                {/* FOOTER */}
 
-            {/* ======================================
-                NEAREST GNC CAMPUS ENTRANCE
-            ====================================== */}
+                <footer className="pb-4 text-center text-xs text-slate-400">
+                    Guagua National Colleges, Inc. · Campus Locator
+                </footer>
 
-            {nearestEntrance && (
-
-                <section>
-
-                    <h3>Nearest GNC Entrance</h3>
-
-                    <p>
-                        Name: {nearestEntrance.place_name}
-                    </p>
-
-                    <p>
-                        Distance: {
-                            nearestEntrance.distance.toFixed(2)
-                        } meters
-                    </p>
-
-                </section>
-
-            )}
-
-            {error && <p>{error}</p>}
-
-        </div>
-
+            </div>
+        </main>
     );
 
 }

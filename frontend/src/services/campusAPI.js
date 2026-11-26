@@ -159,3 +159,62 @@ export const getAdminActiveSessions = (token) => {
         }
     });
 };
+
+// ==========================================
+// GET BUILDING ENTRANCES
+// ==========================================
+export const getBuildingEntrances = (buildingId) =>
+    apiRequest(`/building-entrances/building/${buildingId}`);
+
+// ==========================================
+// GET FLOOR CONNECTIONS
+// ==========================================
+export const getFloorConnections = (buildingId) =>
+    apiRequest(`/floor-connections/building/${buildingId}`);
+
+
+// Retrieve dashboard summary statistics.
+// Requires an admin JWT token.
+export const getAdminDashboardOverview = (token) => {
+    if (!token) {
+        throw new Error("Admin authentication token is missing.");
+    }
+
+    return apiRequest("/user-sessions/dashboard-overview", {
+        headers: {
+            Authorization: `Bearer ${token}`
+        }
+    });
+};
+
+
+// --------------------------------------------------
+// NAVIGATION LOGS
+// --------------------------------------------------
+
+// Start a new navigation record.
+export const createNavigationLog = (token, destinationId) =>
+    authenticatedRequest("/navigation-logs", token, {
+        method: "POST",
+        body: JSON.stringify({
+            destination_id: destinationId
+        })
+    });
+
+// Mark navigation as completed.
+export const completeNavigationLog = (token, navigationId) =>
+    authenticatedRequest("/navigation-logs/complete", token, {
+        method: "PATCH",
+        body: JSON.stringify({
+            navigation_id: navigationId
+        })
+    });
+
+// Mark navigation as abandoned.
+export const abandonNavigationLog = (token, navigationId) =>
+    authenticatedRequest("/navigation-logs/abandon", token, {
+        method: "PATCH",
+        body: JSON.stringify({
+            navigation_id: navigationId
+        })
+    });

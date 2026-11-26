@@ -9,6 +9,7 @@ const requireUserSession = require("../../middlewares/requireUserSession");
 
 const requireAdmin = require("../../middlewares/requireAdmin");
 
+
 // Public endpoint: create a session after opening the user QR.
 router.post(
     "/",
@@ -55,4 +56,11 @@ router.get(
     requireAdmin,
     userSessionController.getActiveSessions
 );
+
+// admin dashboard
+router.get(
+    "/dashboard-overview",
+    requireAdmin,
+    userSessionController.getDashboardOverview
+)
 module.exports = router;

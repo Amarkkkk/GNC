@@ -556,3 +556,83 @@ exports.getActiveTeachers = async (req, res) => {
     }
 };
 
+
+// 7. GET ADMIN DASHBOARD OVERVIEW
+exports.getDashboardOverview = async (req, res) => {
+    try {
+        // Use the same heartbeat threshold as admin monitoring.
+        const activeThreshold = new Date(Date.now() - 45 * 1000);
+
+        // Mark expired sessions as inactive.
+        await User_Session.update(
+            { status: "inactive" },
+            {
+                where: {
+                    status: "active",
+                    last_seen_at: {
+                        [Op.lt]: activeThreshold
+                    }
+                }
+            }
+        );
+
+        // Count currently active users.
+        const activeUsers = await User_Session.count({
+            where: {
+                status: "active",
+                last_seen_at: {
+                    [Op.gte]: activeThreshold
+                }
+            }
+        });
+
+        // Count active sessions with selected destinations.
+        const activeNavigations = await User_Session.count({
+            where: {
+                status: "active",
+                last_seen_at: {
+                    [Op.gte]: activeThreshold
+                },
+                destination_id: {
+                    [Op.ne]: null
+                }
+            }
+        });
+
+        // Count sessions where a destination was selected.
+        const totalVisits = await User_Session.count({
+            where: {
+                destination_id: {
+                    [Op.ne]: null
+                }
+            }
+        });
+
+        // Count confirmed destination arrivals.
+        const completedNavigations = await User_Session.count({
+            where: {
+                destination_reached_at: {
+                    [Op.ne]: null
+                }
+            }
+        });
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                activeUsers,
+                activeNavigations,
+                totalVisits,
+                completedNavigations
+            }
+        });
+
+    } catch (error) {
+        console.error("Dashboard overview error:", error);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve dashboard overview."
+        });
+    }
+};

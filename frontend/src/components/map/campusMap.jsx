@@ -76,9 +76,6 @@ function CampusMap({
                 setNodes(nodeData);
                 setEdges(edgeData);
 
-                console.log("Campus nodes loaded:", nodeData);
-                console.log("Campus edges loaded:", edgeData);
-
             } catch (err) {
 
                 console.error("Failed to load campus map:", err);
@@ -247,13 +244,6 @@ function CampusMap({
         setRoute(updatedRoute);
         setRouteError(null);
 
-        console.log("Outdoor navigation target:", outdoorDestination);
-        console.log("Outdoor target node:", outdoorDestinationNodeId);
-        console.log("User map position:", userMapPosition);
-        console.log("Projected pathway position:", updatedRoute.startPoint);
-        console.log("Calculated outdoor route:", updatedRoute.path);
-        console.log("Route distance in map pixels:", updatedRoute.distance);
-
     }, [
         navigationStage,
         outdoorDestination,
@@ -337,12 +327,43 @@ function CampusMap({
     // MAP LOADING AND ERROR STATES
     // --------------------------------------------------
 
+  
+    // --------------------------------------------------
+    // MAP LOADING AND ERROR STATES
+    // --------------------------------------------------
+
     if (loading) {
-        return <p>Loading campus map...</p>;
+        return (
+            <div className="flex min-h-[400px] items-center justify-center rounded-2xl border border-slate-200 bg-white">
+                <div className="text-center">
+                    <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
+                    <p className="font-medium text-slate-700">
+                        Loading campus map...
+                    </p>
+                    <p className="mt-1 text-sm text-slate-400">
+                        Preparing GNC campus locations
+                    </p>
+                </div>
+            </div>
+        );
     }
 
     if (error) {
-        return <p style={{ color: "red" }}>{error}</p>;
+        return (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-5">
+                <div className="flex items-start gap-3">
+                    <span className="text-xl text-red-600">!</span>
+                    <div>
+                        <h3 className="font-semibold text-red-800">
+                            Unable to Load Campus Map
+                        </h3>
+                        <p className="mt-1 text-sm text-red-600">
+                            {error}
+                        </p>
+                    </div>
+                </div>
+            </div>
+        );
     }
 
     // --------------------------------------------------
@@ -350,384 +371,445 @@ function CampusMap({
     // --------------------------------------------------
 
     return (
+        <div className="space-y-5">
 
-        <div>
-
-            <h2>GNC Campus Map</h2>
-
-            {/* SELECTED NAVIGATION INFORMATION */}
-            {navigationStage === "outdoor" && (
-
-                <div style={{
-                    marginBottom: "15px",
-                    padding: "15px",
-                    border: "1px solid #ccc",
-                    borderRadius: "8px"
-                }}>
-
-                    <h3>Outdoor Navigation</h3>
-
-                    <p>
-                        <strong>Building:</strong>{" "}
-                        {selectedBuilding?.name || "Selected building"}
+            {/* MAP HEADER */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 className="text-xl font-bold tracking-tight text-slate-800">
+                        GNC Campus Map
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                        Interactive campus navigation and live monitoring
                     </p>
-
-                    <p>
-                        <strong>Floor:</strong>{" "}
-                        {selectedFloor?.name || "Not selected"}
-                    </p>
-
-                    <p>
-                        <strong>Room / Destination:</strong>{" "}
-                        {selectedDestination?.place_name || "Not selected"}
-                    </p>
-
-                    <p>
-                        <strong>Entrance:</strong>{" "}
-                        {outdoorDestination?.place_name ||
-                            `Entrance node ${outdoorDestinationNodeId || ""}`}
-                    </p>
-
-                    <p>
-                        <strong>Outdoor Target Node:</strong>{" "}
-                        {outdoorDestinationNodeId || "Not available"}
-                    </p>
-
-                    {distanceToEntrance !== null && (
-
-                        <p>
-                            <strong>Distance to entrance:</strong>{" "}
-                            {distanceToEntrance.toFixed(2)} meters
-                        </p>
-
-                    )}
-
-                    {routeError && (
-
-                        <p style={{ color: "red" }}>
-                            {routeError}
-                        </p>
-
-                    )}
-
-                    {!route && !routeError && (
-
-                        <p>Calculating outdoor route...</p>
-
-                    )}
-
-                    {route && (
-
-                        <p style={{ color: "green" }}>
-                            Outdoor route calculated. Follow the highlighted
-                            pathway to the building entrance.
-                        </p>
-
-                    )}
-
                 </div>
 
-            )}
-
-            {/* CAMPUS MAP */}
-            <MapContainer
-                crs={L.CRS.Simple}
-                center={[
-                    MAP_HEIGHT / 2,
-                    MAP_WIDTH / 2
-                ]}
-                zoom={-1}
-                minZoom={-2}
-                maxZoom={2}
-                style={{
-                    width: "600px",
-                    height: "600px"
-                }}
-            >
-
-                {/* CUSTOM CAMPUS IMAGE */}
-                <ImageOverlay
-                    url={schoolImage}
-                    bounds={mapBounds}
-                />
-
-                {/* -----------------------------------------
-                    DATABASE NODES
-                ----------------------------------------- */}
-
-                {nodes.map(node => {
-
-                    const position = [
-                        MAP_HEIGHT - Number(node.y),
-                        Number(node.x)
-                    ];
-
-                    const isEntrance =
-                        node.node_type === "entrance";
-
-                    const isSelectedEntrance =
-                        Number(node.id) ===
-                        Number(outdoorDestinationNodeId);
-
-                    return (
-
-                        <CircleMarker
-                            key={node.id}
-                            center={position}
-                            radius={
-                                isSelectedEntrance ? 11 :
-                                isEntrance ? 7 : 4
-                            }
-                            pathOptions={{
-                                color: isSelectedEntrance
-                                    ? "#16a34a"
-                                    : isEntrance
-                                        ? "#f97316"
-                                        : "#2563eb",
-
-                                fillColor: isSelectedEntrance
-                                    ? "#16a34a"
-                                    : isEntrance
-                                        ? "#f97316"
-                                        : "#2563eb",
-
-                                fillOpacity: 1
-                            }}
-                        >
-
-                            <Tooltip>
-                                <strong>Node {node.id}</strong>
-                                <br />
-                                Type: {node.node_type}
-
-                                {isSelectedEntrance && (
-                                    <>
-                                        <br />
-                                        <strong>Selected Building Entrance</strong>
-                                    </>
-                                )}
-
-                            </Tooltip>
-
-                        </CircleMarker>
-
-                    );
-
-                })}
-
-                {/* -----------------------------------------
-                    SELECTED ENTRANCE MARKER
-                ----------------------------------------- */}
-
-                {entranceMapPosition && (
-
-                    <CircleMarker
-                        center={entranceMapPosition}
-                        radius={12}
-                        pathOptions={{
-                            color: "#ffffff",
-                            weight: 3,
-                            fillColor: "#16a34a",
-                            fillOpacity: 1
-                        }}
-                    >
-
-                        <Tooltip permanent>
-                            Building Entrance
-                        </Tooltip>
-
-                    </CircleMarker>
-
-                )}
-
-                {/* -----------------------------------------
-                    ACTIVE GNC TEACHERS
-                ----------------------------------------- */}
-
-                {teacherMapPositions.map(teacher => (
-
-                    <CircleMarker
-                        key={`teacher-${teacher.session_id}`}
-                        center={[
-                            MAP_HEIGHT - teacher.mapPosition.y,
-                            teacher.mapPosition.x
-                        ]}
-                        radius={8}
-                        pathOptions={{
-                            color: "#ffffff",
-                            weight: 2,
-                            fillColor: "#9333ea",
-                            fillOpacity: 1
-                        }}
-                    >
-
-                        <Tooltip>
-                            <strong>{teacher.full_name}</strong>
-                            <br />
-                            GNC Teacher
-                        </Tooltip>
-
-                    </CircleMarker>
-
-                ))}
-
-                {/* -----------------------------------------
-                    CURRENT USER LOCATION
-                ----------------------------------------- */}
-
-                {userMapPosition && (
-
-                    <CircleMarker
-                        center={[
-                            MAP_HEIGHT - userMapPosition.y,
-                            userMapPosition.x
-                        ]}
-                        radius={9}
-                        pathOptions={{
-                            color: "#ffffff",
-                            weight: 3,
-                            fillColor: "#16a34a",
-                            fillOpacity: 1
-                        }}
-                    >
-
-                        <Tooltip permanent>
-                            You are here
-                        </Tooltip>
-
-                    </CircleMarker>
-
-                )}
-
-                {/* -----------------------------------------
-                    OUTDOOR NAVIGATION ROUTE
-                ----------------------------------------- */}
-
-                {navigationStage === "outdoor" && route && (
-
-                    <>
-
-                        {/* Connect actual GPS position to nearest pathway point. */}
-                        <Polyline
-                            positions={[
-                                [
-                                    MAP_HEIGHT - route.userPosition.y,
-                                    route.userPosition.x
-                                ],
-                                [
-                                    MAP_HEIGHT - route.startPoint.y,
-                                    route.startPoint.x
-                                ]
-                            ]}
-                            pathOptions={{
-                                color: "#f97316",
-                                weight: 5,
-                                opacity: 0.9,
-                                dashArray: "8, 8"
-                            }}
-                        />
-
-                        {/* Dijkstra-calculated pathway to the entrance. */}
-                        <Polyline
-                            positions={[
-                                [
-                                    MAP_HEIGHT - route.startPoint.y,
-                                    route.startPoint.x
-                                ],
-
-                                ...route.path
-                                    .filter(
-                                        nodeId =>
-                                            Number(nodeId) !==
-                                            Number(route.virtualNodeId)
-                                    )
-                                    .map(nodeId => {
-
-                                        const node = nodes.find(
-                                            item =>
-                                                Number(item.id) ===
-                                                Number(nodeId)
-                                        );
-
-                                        if (!node) return null;
-
-                                        return [
-                                            MAP_HEIGHT - Number(node.y),
-                                            Number(node.x)
-                                        ];
-
-                                    })
-                                    .filter(Boolean)
-
-                            ]}
-                            pathOptions={{
-                                color: "#16a34a",
-                                weight: 6,
-                                opacity: 0.9
-                            }}
-                        />
-
-                    </>
-
-                )}
-
-            </MapContainer>
-
-            {/* -----------------------------------------
-                MAP LEGEND
-            ----------------------------------------- */}
-
-            <div style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: "15px",
-                marginTop: "15px"
-            }}>
-
-                <span>
-                    <span style={{ color: "#16a34a" }}>●</span>
-                    {" "}Your location
+                <span className="inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
+                    Map Active
                 </span>
-
-                <span>
-                    <span style={{ color: "#f97316" }}>●</span>
-                    {" "}Building entrance
-                </span>
-
-                <span>
-                    <span style={{ color: "#2563eb" }}>●</span>
-                    {" "}Pathway node
-                </span>
-
-                <span>
-                    <span style={{ color: "#9333ea" }}>●</span>
-                    {" "}Active teacher
-                </span>
-
-                <span>
-                    <span style={{ color: "#16a34a" }}>━</span>
-                    {" "}Navigation route
-                </span>
-
             </div>
 
-            <div style={{ marginTop: "15px" }}>
+            {/* --------------------------------------------------
+                OUTDOOR NAVIGATION INFORMATION
+            -------------------------------------------------- */}
 
-                <p>
-                    <strong>Total Nodes:</strong> {nodes.length}
-                </p>
+            {navigationStage === "outdoor" && (
+                <div className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm">
 
-                <p>
-                    <strong>Active GNC Teachers:</strong>{" "}
-                    {teacherMapPositions.length}
-                </p>
+                    <div className="flex items-center gap-3 border-b border-blue-100 bg-blue-50 px-5 py-4">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-lg text-white">
+                            <span>➤</span>
+                        </div>
+
+                        <div>
+                            <h3 className="font-bold text-slate-800">
+                                Outdoor Navigation
+                            </h3>
+                            <p className="text-xs text-slate-500">
+                                Follow the highlighted route to your building
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="grid gap-4 p-5 sm:grid-cols-2">
+
+                        <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                Building
+                            </p>
+                            <p className="mt-1 font-semibold text-slate-800">
+                                {selectedBuilding?.name || "Selected building"}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                Floor
+                            </p>
+                            <p className="mt-1 font-semibold text-slate-800">
+                                {selectedFloor?.name || "Not selected"}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                Room / Destination
+                            </p>
+                            <p className="mt-1 font-semibold text-slate-800">
+                                {selectedDestination?.place_name || "Not selected"}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                Building Entrance
+                            </p>
+                            <p className="mt-1 font-semibold text-slate-800">
+                                {outdoorDestination?.place_name ||
+                                    `Entrance node ${outdoorDestinationNodeId || ""}`}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                Outdoor Target Node
+                            </p>
+                            <p className="mt-1 font-semibold text-slate-800">
+                                {outdoorDestinationNodeId || "Not available"}
+                            </p>
+                        </div>
+
+                        {distanceToEntrance !== null && (
+                            <div>
+                                <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                    Distance to Entrance
+                                </p>
+                                <p className="mt-1 font-bold text-blue-700">
+                                    {distanceToEntrance.toFixed(2)} meters
+                                </p>
+                            </div>
+                        )}
+
+                    </div>
+
+                    <div className="border-t border-slate-100 px-5 py-4">
+
+                        {routeError && (
+                            <div className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-600">
+                                {routeError}
+                            </div>
+                        )}
+
+                        {!route && !routeError && (
+                            <div className="flex items-center gap-2 text-sm text-blue-600">
+                                <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+                                Calculating outdoor route...
+                            </div>
+                        )}
+
+                        {route && (
+                            <div className="flex items-center gap-2 text-sm font-medium text-green-700">
+                                <span>✓</span>
+                                Outdoor route calculated. Follow the highlighted pathway to the building entrance.
+                            </div>
+                        )}
+
+                    </div>
+                </div>
+            )}
+
+            {/* --------------------------------------------------
+                MAP CONTAINER
+            -------------------------------------------------- */}
+
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 sm:px-5">
+                    <div>
+                        <h3 className="font-semibold text-slate-800">
+                            Campus Overview
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                            GNC custom map and live location markers
+                        </p>
+                    </div>
+
+                    <span className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600">
+                        Interactive Map
+                    </span>
+                </div>
+
+                <div className="w-full">
+                    <MapContainer
+                        crs={L.CRS.Simple}
+                        center={[
+                            MAP_HEIGHT / 2,
+                            MAP_WIDTH / 2
+                        ]}
+                        zoom={-1}
+                        minZoom={-2}
+                        maxZoom={2}
+                        style={{
+                            width: "100%",
+                            height: "min(600px, 75vh)",
+                            minHeight: "400px",
+                            background: "#f8fafc"
+                        }}
+                    >
+
+                        {/* CUSTOM CAMPUS IMAGE */}
+                        <ImageOverlay
+                            url={schoolImage}
+                            bounds={mapBounds}
+                        />
+
+                        {/* DATABASE NODES */}
+                        {nodes.map(node => {
+
+                            const position = [
+                                MAP_HEIGHT - Number(node.y),
+                                Number(node.x)
+                            ];
+
+                            const isEntrance =
+                                node.node_type === "entrance";
+
+                            const isSelectedEntrance =
+                                Number(node.id) ===
+                                Number(outdoorDestinationNodeId);
+
+                            return (
+                                <CircleMarker
+                                    key={node.id}
+                                    center={position}
+                                    radius={
+                                        isSelectedEntrance ? 11 :
+                                        isEntrance ? 7 : 4
+                                    }
+                                    pathOptions={{
+                                        color: isSelectedEntrance
+                                            ? "#16a34a"
+                                            : isEntrance
+                                                ? "#f97316"
+                                                : "#2563eb",
+
+                                        fillColor: isSelectedEntrance
+                                            ? "#16a34a"
+                                            : isEntrance
+                                                ? "#f97316"
+                                                : "#2563eb",
+
+                                        fillOpacity: 1
+                                    }}
+                                >
+                                    <Tooltip>
+                                        <strong>Node {node.id}</strong>
+                                        <br />
+                                        Type: {node.node_type}
+
+                                        {isSelectedEntrance && (
+                                            <>
+                                                <br />
+                                                <strong>
+                                                    Selected Building Entrance
+                                                </strong>
+                                            </>
+                                        )}
+                                    </Tooltip>
+                                </CircleMarker>
+                            );
+                        })}
+
+                        {/* SELECTED ENTRANCE MARKER */}
+                        {entranceMapPosition && (
+                            <CircleMarker
+                                center={entranceMapPosition}
+                                radius={12}
+                                pathOptions={{
+                                    color: "#ffffff",
+                                    weight: 3,
+                                    fillColor: "#16a34a",
+                                    fillOpacity: 1
+                                }}
+                            >
+                                <Tooltip permanent>
+                                    Building Entrance
+                                </Tooltip>
+                            </CircleMarker>
+                        )}
+
+                        {/* ACTIVE GNC TEACHERS */}
+                        {teacherMapPositions.map(teacher => (
+                            <CircleMarker
+                                key={`teacher-${teacher.session_id}`}
+                                center={[
+                                    MAP_HEIGHT - teacher.mapPosition.y,
+                                    teacher.mapPosition.x
+                                ]}
+                                radius={8}
+                                pathOptions={{
+                                    color: "#ffffff",
+                                    weight: 2,
+                                    fillColor: "#9333ea",
+                                    fillOpacity: 1
+                                }}
+                            >
+                                <Tooltip>
+                                    <strong>{teacher.full_name}</strong>
+                                    <br />
+                                    GNC Teacher
+                                </Tooltip>
+                            </CircleMarker>
+                        ))}
+
+                        {/* CURRENT USER LOCATION */}
+                        {userMapPosition && (
+                            <CircleMarker
+                                center={[
+                                    MAP_HEIGHT - userMapPosition.y,
+                                    userMapPosition.x
+                                ]}
+                                radius={9}
+                                pathOptions={{
+                                    color: "#ffffff",
+                                    weight: 3,
+                                    fillColor: "#16a34a",
+                                    fillOpacity: 1
+                                }}
+                            >
+                                <Tooltip permanent>
+                                    You are here
+                                </Tooltip>
+                            </CircleMarker>
+                        )}
+
+                        {/* OUTDOOR NAVIGATION ROUTE */}
+                        {navigationStage === "outdoor" && route && (
+                            <>
+                                {/* GPS POSITION TO NEAREST PATHWAY */}
+                                <Polyline
+                                    positions={[
+                                        [
+                                            MAP_HEIGHT - route.userPosition.y,
+                                            route.userPosition.x
+                                        ],
+                                        [
+                                            MAP_HEIGHT - route.startPoint.y,
+                                            route.startPoint.x
+                                        ]
+                                    ]}
+                                    pathOptions={{
+                                        color: "#f97316",
+                                        weight: 5,
+                                        opacity: 0.9,
+                                        dashArray: "8, 8"
+                                    }}
+                                />
+
+                                {/* DIJKSTRA-CALCULATED PATH */}
+                                <Polyline
+                                    positions={[
+                                        [
+                                            MAP_HEIGHT - route.startPoint.y,
+                                            route.startPoint.x
+                                        ],
+
+                                        ...route.path
+                                            .filter(
+                                                nodeId =>
+                                                    Number(nodeId) !==
+                                                    Number(route.virtualNodeId)
+                                            )
+                                            .map(nodeId => {
+
+                                                const node = nodes.find(
+                                                    item =>
+                                                        Number(item.id) ===
+                                                        Number(nodeId)
+                                                );
+
+                                                if (!node) return null;
+
+                                                return [
+                                                    MAP_HEIGHT - Number(node.y),
+                                                    Number(node.x)
+                                                ];
+                                            })
+                                            .filter(Boolean)
+                                    ]}
+                                    pathOptions={{
+                                        color: "#16a34a",
+                                        weight: 6,
+                                        opacity: 0.9
+                                    }}
+                                />
+                            </>
+                        )}
+
+                    </MapContainer>
+                </div>
+            </div>
+
+            {/* --------------------------------------------------
+                MAP LEGEND
+            -------------------------------------------------- */}
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+
+                <h3 className="mb-4 text-sm font-bold text-slate-800">
+                    Map Legend
+                </h3>
+
+                <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
+
+                    <div className="flex items-center gap-2">
+                        <span className="text-lg text-green-600">●</span>
+                        <span className="text-slate-600">Your location</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <span className="text-lg text-orange-500">●</span>
+                        <span className="text-slate-600">Building entrance</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <span className="text-lg text-blue-600">●</span>
+                        <span className="text-slate-600">Pathway node</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <span className="text-lg text-purple-600">●</span>
+                        <span className="text-slate-600">Active teacher</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <span className="text-lg text-green-600">━</span>
+                        <span className="text-slate-600">Navigation route</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <span className="text-lg text-orange-500">┄</span>
+                        <span className="text-slate-600">GPS connection</span>
+                    </div>
+
+                </div>
+            </div>
+
+            {/* --------------------------------------------------
+                MAP STATISTICS
+            -------------------------------------------------- */}
+
+            <div className="grid grid-cols-2 gap-3">
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                        Total Map Nodes
+                    </p>
+                    <p className="mt-2 text-2xl font-bold text-slate-800">
+                        {nodes.length}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                        Configured campus points
+                    </p>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                        Active GNC Teachers
+                    </p>
+                    <p className="mt-2 text-2xl font-bold text-purple-700">
+                        {teacherMapPositions.length}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                        Currently visible on the map
+                    </p>
+                </div>
 
             </div>
 
         </div>
-
     );
-
 }
 
 export default CampusMap;

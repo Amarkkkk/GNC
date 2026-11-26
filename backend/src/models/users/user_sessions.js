@@ -83,6 +83,10 @@ const User_Session = sequelize.define(
         ended_at: {
             type: DataTypes.DATE,
             allowNull: true
+        },
+        destination_reached_at: {
+            type: DataTypes.DATE,
+            allowNull: true
         }
     },
     {

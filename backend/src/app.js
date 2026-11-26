@@ -15,6 +15,9 @@ app.use('/api/map-layers', require('./routes/map_layers'));
 app.use('/api/places', require('./routes/places'));
 app.use('/api/user-sessions', require('./routes/user/userSession'));
 app.use('/api/admin', require('./routes/admin/adminAuth'));
+app.use('/api/building-entrances', require('./routes/building_entrances'));
+app.use('/api/floor-connections', require('./routes/floor_connections'));
+app.use('/api/navigation-logs', require('./routes/user/navigation_log'));
 
 app.get('/', (req, res) => {
     res.json({
