@@ -27,9 +27,18 @@ const Map_Layers = sequelize.define('Map_Layers', {
     map_image: {
         type: DataTypes.TEXT,
         allowNull: false
+    },
+    height: {
+        type: DataTypes.INTEGER,
+        allowNull: false
+    },
+    width: {
+        type: DataTypes.INTEGER,
+        allowNull: false
     }
+
 }, {
-    tableName: "map_layes",
+    tableName: "map_layers",
     timestamps: true,
     underscored: true
 });

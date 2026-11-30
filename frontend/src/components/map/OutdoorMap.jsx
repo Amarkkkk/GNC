@@ -305,7 +305,7 @@ export default function OutdoorMap({
       {/* Display the currently selected destination
           outside the map for easier visibility. */}
 
-      <div style={{ padding: "12px" }}>
+      {/* <div style={{ padding: "12px" }}>
 
         {selectedDestination ? (
           <div>
@@ -331,7 +331,7 @@ export default function OutdoorMap({
           </p>
         )}
 
-      </div>
+      </div> */}
 
     </div>
   );

@@ -50,8 +50,7 @@ const Navigation_Log = sequelize.define(
     {
         tableName: "navigation_logs",
         timestamps: true,
-        createdAt: "created_at",
-        updatedAt: "updated_at"
+        underscored: true
     }
 );
 

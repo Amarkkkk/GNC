@@ -1,5 +1,5 @@
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 
 import useLiveLocation from "../hooks/useLiveLocation";
 import isInsideCampus from "../utils/isInsideCampus";
@@ -32,12 +32,6 @@ import IndoorMap from "../components/map/IndoorMap";
 
 import getNearestEntrance from "../utils/getNearestEntrance";
 import calculateGPSDistance from "../utils/calculateGPSDistance";
-
-// ======================================
-// BUILDING CONFIGURATION
-// ======================================
-
-const BANZALI_BUILDING_ID = 9;
 
 // ======================================
 // HELPER: NORMALIZE API RESPONSES
@@ -138,6 +132,55 @@ export default function Navigation() {
     });
 
     // ======================================
+    // USER SESSION
+    // ======================================
+
+    const [userType, setUserType] = useState("anonymous");
+    const [displayName, setDisplayName] = useState("");
+
+    const [sessionToken, setSessionToken] = useState(
+        sessionStorage.getItem("gnc_session_token")
+    );
+
+    const [sessionReady, setSessionReady] = useState(
+        Boolean(sessionStorage.getItem("gnc_session_token"))
+    );
+
+    const [creatingSession, setCreatingSession] = useState(false);
+    const [sessionError, setSessionError] = useState("");
+    const [teacherMessage, setTeacherMessage] = useState("");
+
+    // ======================================
+    // NAVIGATION STATE
+    // ======================================
+
+    // idle    = no active destination navigation
+    // outdoor = navigating to selected building entrance
+    // indoor  = navigating inside the selected building
+
+    const [navigationStage, setNavigationStage] = useState("idle");
+
+    const [selectedEntrance, setSelectedEntrance] = useState(null);
+    const [nearbyBuildingEntrance, setNearbyBuildingEntrance] = useState(null);
+
+    const [indoorStartNodeId, setIndoorStartNodeId] = useState(null);
+    const [indoorMode, setIndoorMode] = useState(false);
+
+    const [indoorStatus, setIndoorStatus] = useState({
+        activeFloorId: null,
+        activeFloorName: null,
+        routeDistance: null,
+        routeError: null,
+        isRouteReady: false,
+        nextFloorTransition: null,
+        showArrivalPrompt: false,
+        hasConfirmedArrival: false,
+        destinationName: null
+    });
+
+    const [indoorActions, setIndoorActions] = useState({});
+
+    // ======================================
     // LOADING STATES
     // ======================================
 
@@ -145,6 +188,19 @@ export default function Navigation() {
     const [loadingFloors, setLoadingFloors] = useState(false);
     const [loadingDestinations, setLoadingDestinations] = useState(false);
 
+    const [outdoorRouteStatus, setOutdoorRouteStatus] = useState({
+        loading: false,
+        ready: false,
+        error: null
+    });
+
+    const handleIndoorStatusChange = useCallback((status) => {
+        setIndoorStatus(status);
+    }, []);
+
+    const handleIndoorActionsChange = useCallback((actions) => {
+        setIndoorActions(actions);
+    }, []);
     // ======================================
     // NEAREST CAMPUS ENTRANCE
     // ======================================
@@ -519,26 +575,6 @@ const handleDestinationSelect = (placeId) => {
     setSelectedDestination(destination || null);
 };
 
-
-    // ======================================
-    // USER SESSION
-    // ======================================
-
-    const [userType, setUserType] = useState("anonymous");
-    const [displayName, setDisplayName] = useState("");
-
-    const [sessionToken, setSessionToken] = useState(
-        sessionStorage.getItem("gnc_session_token")
-    );
-
-    const [sessionReady, setSessionReady] = useState(
-        Boolean(sessionStorage.getItem("gnc_session_token"))
-    );
-
-    const [creatingSession, setCreatingSession] = useState(false);
-    const [sessionError, setSessionError] = useState("");
-    const [teacherMessage, setTeacherMessage] = useState("");
-
     // ======================================
     // CREATE USER SESSION
     // ======================================
@@ -722,21 +758,6 @@ const handleDestinationSelect = (placeId) => {
 
     }, [sessionToken]);
 
-    // ======================================
-    // NAVIGATION STATE
-    // ======================================
-
-    // idle    = no active destination navigation
-    // outdoor = navigating to selected building entrance
-    // indoor  = navigating inside the selected building
-
-    const [navigationStage, setNavigationStage] = useState("idle");
-
-    const [selectedEntrance, setSelectedEntrance] = useState(null);
-    const [nearbyBuildingEntrance, setNearbyBuildingEntrance] = useState(null);
-
-    const [indoorStartNodeId, setIndoorStartNodeId] = useState(null);
-    const [indoorMode, setIndoorMode] = useState(false);
 
     // ======================================
     // START OUTDOOR NAVIGATION
@@ -759,14 +780,15 @@ const handleDestinationSelect = (placeId) => {
         return;
     }
 
+    const BUILDING_ID = Number(selectedBuilding.id);
     // Only Banzali Hall is configured for this stage.
-    if (
-        !selectedBuilding ||
-        Number(selectedBuilding.id) !== BANZALI_BUILDING_ID
+    if ( !selectedBuilding || !Number.isInteger(BUILDING_ID) || BUILDING_ID <= 0
     ) {
-        alert("This building is not configured for navigation yet.");
+        alert("Please select a valid building");
         return;
     }
+    // Continue with the selected building
+console.log("Selected Building ID:", BUILDING_ID);
 
     const userLat = Number(
         location.lat ?? location.latitude
@@ -849,6 +871,24 @@ const handleDestinationSelect = (placeId) => {
 
         setCreatingNavigation(true);
 
+        // Start voice guidance immediately from the user's button click.
+        // This helps satisfy browser speech autoplay restrictions.
+        if ("speechSynthesis" in window) {
+
+            window.speechSynthesis.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(
+                "Navigation started. Follow the highlighted pathway to your selected building entrance."
+            );
+
+            utterance.lang = "en-US";
+            utterance.rate = 0.95;
+            utterance.pitch = 1;
+            utterance.volume = 1;
+
+            window.speechSynthesis.speak(utterance);
+        }
+
         const navigation = await createNavigationLog(
             sessionToken,
             selectedDestination.id
@@ -861,6 +901,8 @@ const handleDestinationSelect = (placeId) => {
                 "Navigation log was created but no ID was returned."
             );
         }
+
+        
 
         setActiveNavigationId(navigation.id);
 
@@ -1008,7 +1050,10 @@ const handleDestinationSelect = (placeId) => {
     // ======================================
 
     const stopNavigation = async () => {
-
+        // Stop voice guidance.
+        if ("speechSynthesis" in window) {
+            window.speechSynthesis.cancel();
+        }
         try {
             if(sessionToken && activeNavigationId){
                 await abandonNavigationLog(
@@ -1028,11 +1073,19 @@ const handleDestinationSelect = (placeId) => {
             setIndoorMode(false);
         }
     };
-
-    // ======================================
-    // SESSION SETUP SCREEN
-    // ======================================
-
+    const distanceToEntrance = (
+        navigationStage === "outdoor" &&
+        location &&
+        selectedEntrance?.latitude != null &&
+        selectedEntrance?.longitude != null
+    )
+        ? calculateGPSDistance(
+            Number(location.lat ?? location.latitude),
+            Number(location.lng ?? location.longitude),
+            Number(selectedEntrance.latitude),
+            Number(selectedEntrance.longitude)
+        )
+        : null;
 
     // ======================================
     // WELCOME / CREATE USER SESSION
@@ -1040,10 +1093,16 @@ const handleDestinationSelect = (placeId) => {
 
     if (!sessionReady) {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8">
-                <div className="w-full max-w-lg">
+            <main className="
+            flex min-h-dvh w-full
+            items-center justify-center
+            overflow-y-auto
+            bg-gradient-to-br from-blue-50 via-slate-50 to-indigo-100
+            px-4 py-8 sm:px-6
+        ">
+                <div className="mx-auto w-full max-w-md">
 
-                    <div className="overflow-hidden rounded-3xl bg-white shadow-xl ring-1 ring-slate-200">
+                    <div className="rounded-3xl bg-white shadow-xl ring-1 ring-slate-200">
 
                         {/* HEADER */}
 
@@ -1238,82 +1297,198 @@ const handleDestinationSelect = (placeId) => {
     // ======================================
 
     return (
-        <main className="min-h-screen bg-slate-50 px-4 py-5 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-7xl space-y-6">
+    <div className="
+     grid h-dvh w-full 
+     grid-rows-[64px_minmax(0,1fr)]
+     overflow-hidden">
 
-                {/* HEADER */}
+        {/* TOP NAVIGATION */}
+        <header className="flex h-16 items-center justify-between bg-blue-700 px-4 sm:h-16 sm:px-5">
 
-                <header className="flex flex-col gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:flex-row sm:items-center sm:justify-between">
+            {/* LOGO AND SYSTEM NAME */}
+            <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-xl font-black text-blue-800 sm:h-10 sm:w-10 sm:text-xl">
+                    G
+                </div>
 
-                    <div className="flex items-center gap-3">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-600 text-2xl font-bold text-white">
-                            G
-                        </div>
+                <div className="min-w-0">
+                    <h1 className="truncate text-base font-bold text-white sm:text-lg">
+                        GNC Campus Locator
+                    </h1>
+                    <p className="hidden text-xs text-blue-200 sm:block">
+                        Mobile-Based Campus Navigation System
+                    </p>
+                </div>
+            </div>
 
+            {/* USER AND CAMPUS STATUS */}
+            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+
+                <div className="hidden text-right sm:block">
+                    <p className="text-[10px] uppercase tracking-wider text-blue-200">
+                        Current User
+                    </p>
+                    <p className="text-sm font-semibold capitalize text-white">
+                        {sessionStorage.getItem("gnc_user_type") || "Guest"}
+                    </p>
+                </div>
+
+                <span className="rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white sm:px-3 sm:text-xs">
+                    {indoorMode
+                        ? "Indoor"
+                        : isInside
+                            ? "Outdoor Campus"
+                            : "Outside Campus"}
+                </span>
+
+                <span className={`hidden items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold sm:inline-flex ${
+                    isInside
+                        ? "bg-green-500/20 text-green-100"
+                        : "bg-amber-500/20 text-amber-100"
+                }`}>
+                    <span className={`h-2 w-2 rounded-full ${
+                        isInside ? "bg-green-400" : "bg-amber-400"
+                    }`} />
+                    {isInside ? "GPS Inside GNC" : "Outside GNC"}
+                </span>
+
+            </div>
+        </header>
+
+
+        {/* MAIN CONTENT: MAP + SIDEBAR */}
+        <main className="
+            grid h-full min-h-0 min-w-0 overflow-hidden
+            grid-cols-1
+            grid-rows-[minmax(0,1fr)]
+            lg:grid-cols-[minmax(0,1fr)_380px]
+            lg:grid-rows-1
+        ">
+
+            {/* LEFT COLUMN: MAP */}
+            <section className="
+                relative h-full min-h-0 min-w-0
+                overflow-hidden
+                bg-slate-200
+            ">
+
+                <div className="absolute inset-0 h-full w-full">
+
+                    {indoorMode ? (
+
+                        <IndoorMap
+                            initialNodeId={indoorStartNodeId}
+                            destination={selectedDestination}
+                            floor={selectedFloor}
+                            navigationGraph={navigationGraph}
+                            mapLayers={buildingMapLayers}
+                            onExit={handleExitBuilding}
+                            onDestinationReached={async (reachedDestination) => {
+                                try {
+                                    if (sessionToken && activeNavigationId) {
+                                        await completeNavigationLog(
+                                            sessionToken,
+                                            activeNavigationId
+                                        );
+                                    }
+
+                                    console.log(
+                                        "Navigation completed:",
+                                        reachedDestination?.place_name
+                                    );
+
+                                } catch (error) {
+                                    console.error(
+                                        "Failed to complete navigation log:",
+                                        error
+                                    );
+
+                                    alert(
+                                        "Your arrival was confirmed, but the navigation record could not be updated."
+                                    );
+                                } finally {
+                                    setActiveNavigationId(null);
+                                    stopNavigation();
+                                }
+                            }}
+                            onIndoorStatusChange={handleIndoorStatusChange}
+                            onIndoorActionsChange={handleIndoorActionsChange}
+                        />
+
+                    ) : isInside ? (
+
+                        <CampusMap
+                            location={location}
+                            teachers={activeTeachers}
+                            selectedBuilding={selectedBuilding}
+                            selectedFloor={selectedFloor}
+                            selectedDestination={selectedDestination}
+                            outdoorDestination={selectedEntrance}
+                            navigationStage={navigationStage}
+                            onRouteStatusChange={setOutdoorRouteStatus}
+                        />
+
+                    ) : (
+
+                        <OutdoorMap
+                            location={location}
+                            places={gpsPlaces}
+                            selectedDestination={
+                                navigationStage === "outdoor"
+                                    ? selectedEntrance
+                                    : null
+                            }
+                            onDestinationSelect={setSelectedEntrance}
+                        />
+
+                    )}
+
+                </div>
+
+            </section>
+
+
+            {/* RIGHT COLUMN: NAVIGATION SIDEBAR */}
+            {/* RIGHT COLUMN: NAVIGATION SIDEBAR */}
+            <aside className="
+            flex h-full min-h-0 min-w-0 flex-col
+            overflow-hidden border-l border-slate-200
+            bg-white shadow-xl lg:border-l lg:border-t-0
+            ">
+
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3 overscroll-contain sm:space-y-5 sm:p-5">
+
+                {/* ======================================
+                    IDLE: DESTINATION SELECTION
+                ====================================== */}
+
+                {navigationStage === "idle" && !creatingNavigation && (
+                    <>
                         <div>
-                            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">
-                                GNC Campus Locator
-                            </h1>
-                            <p className="text-sm text-slate-500">
-                                Find your destination with ease.
+                            <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
+                                Navigation Controls
+                            </p>
+
+                            <h2 className="mt-1 text-xl font-bold text-slate-900">
+                                Plan Your Visit
+                            </h2>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                                Select your building and destination.
                             </p>
                         </div>
-                    </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <span className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-semibold ${
-                            isInside
-                                ? "bg-green-50 text-green-700"
-                                : "bg-amber-50 text-amber-700"
-                        }`}>
-                            <span className={`h-2 w-2 rounded-full ${
-                                isInside ? "bg-green-500" : "bg-amber-500"
-                            }`} />
-                            {isInside ? "Inside GNC" : "Outside GNC"}
-                        </span>
-
-                        <span className="rounded-full bg-blue-50 px-3 py-2 text-xs font-semibold capitalize text-blue-700">
-                            {sessionStorage.getItem("gnc_user_type") || "Guest"}
-                        </span>
-                    </div>
-                </header>
-
-                {/* TEACHER MESSAGE */}
-
-                {teacherMessage && (
-                    <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-800">
-                        {teacherMessage}
-                    </div>
-                )}
-
-                {/* DESTINATION SELECTION */}
-
-                <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
-
-                    <div className="mb-6">
-                        <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
-                            Plan Your Visit
-                        </p>
-
-                        <h2 className="mt-1 text-xl font-bold text-slate-900">
-                            Where would you like to go?
-                        </h2>
-
-                        <p className="mt-1 text-sm text-slate-500">
-                            Choose a building, floor, and destination.
-                        </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+                        {/* TEACHER MESSAGE */}
+                        {teacherMessage && (
+                            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                                {teacherMessage}
+                            </div>
+                        )}
 
                         {/* BUILDING */}
-
                         <div className="space-y-2">
-                            <label className="block text-sm font-semibold text-slate-700">
-                                <span className="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                                    1
-                                </span>
-                                Select Building
+                            <label className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                                01 · Select Building
                             </label>
 
                             <select
@@ -1321,21 +1496,13 @@ const handleDestinationSelect = (placeId) => {
                                 onChange={event =>
                                     handleBuildingSelect(event.target.value)
                                 }
-                                disabled={
-                                    loadingPlaces ||
-                                    navigationStage !== "idle"
-                                }
-                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                                disabled={loadingPlaces}
+                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
                             >
-                                <option value="">
-                                    -- Select a building --
-                                </option>
+                                <option value="">-- Select a building --</option>
 
                                 {buildings.map(building => (
-                                    <option
-                                        key={building.id}
-                                        value={building.id}
-                                    >
+                                    <option key={building.id} value={building.id}>
                                         {building.name}
                                     </option>
                                 ))}
@@ -1349,13 +1516,9 @@ const handleDestinationSelect = (placeId) => {
                         </div>
 
                         {/* FLOOR */}
-
                         <div className="space-y-2">
-                            <label className="block text-sm font-semibold text-slate-700">
-                                <span className="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                                    2
-                                </span>
-                                Select Floor
+                            <label className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                                02 · Select Floor
                             </label>
 
                             <select
@@ -1363,12 +1526,8 @@ const handleDestinationSelect = (placeId) => {
                                 onChange={event =>
                                     handleFloorSelect(event.target.value)
                                 }
-                                disabled={
-                                    !selectedBuilding ||
-                                    loadingFloors ||
-                                    navigationStage !== "idle"
-                                }
-                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                                disabled={!selectedBuilding || loadingFloors}
+                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
                             >
                                 <option value="">
                                     {loadingFloors
@@ -1377,28 +1536,17 @@ const handleDestinationSelect = (placeId) => {
                                 </option>
 
                                 {floors.map(floor => (
-                                    <option
-                                        key={floor.id}
-                                        value={floor.id}
-                                    >
-                                        {floor.name ||
-                                            (floor.number
-                                                ? `Floor ${floor.number}`
-                                                : `Floor ${floor.id}`)
-                                        }
+                                    <option key={floor.id} value={floor.id}>
+                                        {floor.name || `Floor ${floor.number || floor.id}`}
                                     </option>
                                 ))}
                             </select>
                         </div>
 
                         {/* DESTINATION */}
-
                         <div className="space-y-2">
-                            <label className="block text-sm font-semibold text-slate-700">
-                                <span className="mr-2 inline-flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                                    3
-                                </span>
-                                Select Destination
+                            <label className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                                03 · Select Destination
                             </label>
 
                             <select
@@ -1406,12 +1554,8 @@ const handleDestinationSelect = (placeId) => {
                                 onChange={event =>
                                     handleDestinationSelect(event.target.value)
                                 }
-                                disabled={
-                                    !selectedFloor ||
-                                    loadingDestinations ||
-                                    navigationStage !== "idle"
-                                }
-                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                                disabled={!selectedFloor || loadingDestinations}
+                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
                             >
                                 <option value="">
                                     {loadingDestinations
@@ -1420,10 +1564,7 @@ const handleDestinationSelect = (placeId) => {
                                 </option>
 
                                 {floorDestinations.map(place => (
-                                    <option
-                                        key={place.id}
-                                        value={place.id}
-                                    >
+                                    <option key={place.id} value={place.id}>
                                         {place.place_name}
                                         {!place.node_id
                                             ? " (Navigation unavailable)"
@@ -1433,358 +1574,440 @@ const handleDestinationSelect = (placeId) => {
                             </select>
                         </div>
 
-                    </div>
-
-                    {!loadingDestinations &&
-                        selectedFloor &&
-                        floorDestinations.length === 0 && (
-                            <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-700">
-                                No destinations with assigned map nodes found.
-                            </p>
-                        )}
-
-                </section>
-
-                {/* SELECTED DESTINATION */}
-
-                {selectedDestination && (
-                    <section className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm">
-
-                        <div className="border-b border-blue-100 bg-blue-50 px-5 py-4">
-                            <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                                Selected Destination
-                            </p>
-
-                            <h2 className="mt-1 text-lg font-bold text-slate-900">
-                                {selectedDestination.place_name}
-                            </h2>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3">
-
-                            <div>
-                                <p className="text-xs text-slate-500">
-                                    Building
+                        {/* SELECTED DESTINATION PREVIEW */}
+                        {selectedDestination && (
+                            <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
+                                    Selected Destination
                                 </p>
-                                <p className="mt-1 font-semibold text-slate-800">
-                                    {selectedBuilding?.name || "Not selected"}
-                                </p>
-                            </div>
 
-                            <div>
-                                <p className="text-xs text-slate-500">
-                                    Floor
-                                </p>
-                                <p className="mt-1 font-semibold text-slate-800">
-                                    {selectedFloor?.name ||
-                                        (selectedFloor?.number
-                                            ? `Floor ${selectedFloor.number}`
-                                            : "Not selected")}
-                                </p>
-                            </div>
-
-                            <div>
-                                <p className="text-xs text-slate-500">
-                                    Indoor Node ID
-                                </p>
-                                <p className="mt-1 font-semibold text-slate-800">
-                                    {selectedDestination.node_id || "Not assigned"}
-                                </p>
-                            </div>
-
-                        </div>
-                    </section>
-                )}
-
-                {/* START NAVIGATION */}
-
-                {navigationStage === "idle" && selectedDestination && (
-                    <div className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-slate-900 p-5 sm:flex-row sm:items-center">
-
-                        <div>
-                            <h3 className="font-bold text-white">
-                                Ready to navigate?
-                            </h3>
-
-                            <p className="mt-1 text-sm text-slate-300">
-                                Start your journey to {selectedDestination.place_name}.
-                            </p>
-                        </div>
-
-                        <button
-                            onClick={startOutdoorNavigation}
-                            disabled={creatingNavigation}
-                            className="w-full rounded-xl bg-blue-500 px-6 py-3 text-sm font-bold text-white transition hover:bg-blue-400 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
-                        >
-                            {creatingNavigation
-                                ? "Starting Navigation..."
-                                : "Start Navigation →"}
-                        </button>
-                    </div>
-                )}
-
-                {/* OUTDOOR NAVIGATION */}
-
-                {navigationStage === "outdoor" && selectedEntrance && (
-                    <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
-
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div>
-                                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
-                                    OUTDOOR NAVIGATION
-                                </span>
-
-                                <h3 className="mt-3 text-lg font-bold text-slate-900">
-                                    Proceed to Building Entrance
+                                <h3 className="mt-1 font-bold text-blue-950">
+                                    {selectedDestination.place_name}
                                 </h3>
 
-                                <p className="mt-1 text-sm text-slate-500">
-                                    Follow the campus map to reach your building.
-                                </p>
+                                <div className="mt-3 space-y-2 text-xs">
+                                    <p>
+                                        <span className="text-blue-600">Building: </span>
+                                        <span className="font-semibold text-slate-800">
+                                            {selectedBuilding?.name || "—"}
+                                        </span>
+                                    </p>
+
+                                    <p>
+                                        <span className="text-blue-600">Floor: </span>
+                                        <span className="font-semibold text-slate-800">
+                                            {selectedFloor?.name || "—"}
+                                        </span>
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* START NAVIGATION */}
+                        {selectedDestination && (
+                            <button
+                                type="button"
+                                onClick={startOutdoorNavigation}
+                                disabled={creatingNavigation}
+                                className="w-full rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                Start Navigation →
+                            </button>
+                        )}
+
+                        {error && (
+                            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                                {error}
+                            </div>
+                        )}
+                    </>
+                )}
+
+                {/* ======================================
+                    STARTING NAVIGATION
+                ====================================== */}
+
+                {creatingNavigation && (
+                    <div className="flex min-h-[220px] flex-col items-center justify-center text-center">
+                        <div className="mb-4 h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
+
+                        <h3 className="font-bold text-slate-800">
+                            Starting Navigation
+                        </h3>
+
+                        <p className="mt-2 text-sm text-slate-500">
+                            Preparing your route to {selectedDestination?.place_name || "your destination"}...
+                        </p>
+                    </div>
+                )}
+
+                {/* ======================================
+                    OUTDOOR NAVIGATION
+                ====================================== */}
+
+                {navigationStage === "outdoor" && (
+                    <>
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-lg text-white">
+                                ➤
                             </div>
 
-                            <span className="rounded-full bg-green-50 px-3 py-2 text-xs font-semibold text-green-700">
-                                Navigation Active
-                            </span>
+                            <div>
+                                <h3 className="font-bold text-slate-800">
+                                    Outdoor Navigation
+                                </h3>
+
+                                <p className="text-xs text-slate-500">
+                                    Follow the highlighted campus pathway
+                                </p>
+                            </div>
                         </div>
 
-                        <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-
-                            <div className="rounded-xl bg-slate-50 p-4">
-                                <p className="text-xs text-slate-500">
-                                    Final Destination
-                                </p>
-                                <p className="mt-1 font-bold text-slate-900">
-                                    {selectedDestination?.place_name}
-                                </p>
+                        {/* DESTINATION DETAILS */}
+                        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                            <div className="border-b border-slate-100 bg-slate-50 px-5 py-4">
+                                <h3 className="font-bold text-slate-800">
+                                    Navigation Details
+                                </h3>
                             </div>
 
-                            <div className="rounded-xl bg-blue-50 p-4">
-                                <p className="text-xs text-blue-600">
-                                    Navigate to Entrance
-                                </p>
-                                <p className="mt-1 font-bold text-blue-900">
-                                    {selectedEntrance.place_name}
-                                </p>
-                            </div>
+                            <div className="space-y-4 p-5">
+                                <div>
+                                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        Building
+                                    </p>
+                                    <p className="mt-1 font-semibold text-slate-800">
+                                        {selectedBuilding?.name || "—"}
+                                    </p>
+                                </div>
 
-                            <div className="rounded-xl border border-slate-200 p-4">
-                                <p className="text-xs text-slate-500">
-                                    Outdoor Destination Node
-                                </p>
-                                <p className="mt-1 font-semibold text-slate-800">
-                                    {selectedEntrance.outdoorNodeId}
-                                </p>
-                            </div>
+                                <div>
+                                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        Floor
+                                    </p>
+                                    <p className="mt-1 font-semibold text-slate-800">
+                                        {selectedFloor?.name || "—"}
+                                    </p>
+                                </div>
 
-                            <div className="rounded-xl border border-slate-200 p-4">
-                                <p className="text-xs text-slate-500">
-                                    Indoor Starting Node
-                                </p>
-                                <p className="mt-1 font-semibold text-slate-800">
-                                    {selectedEntrance.indoorNodeId}
-                                </p>
-                            </div>
+                                <div>
+                                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        Destination
+                                    </p>
+                                    <p className="mt-1 font-semibold text-slate-800">
+                                        {selectedDestination?.place_name || "—"}
+                                    </p>
+                                </div>
 
+                                <div>
+                                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        Building Entrance
+                                    </p>
+                                    <p className="mt-1 font-semibold text-slate-800">
+                                        {selectedEntrance?.entranceName ||
+                                            selectedEntrance?.place_name ||
+                                            "—"}
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        Outdoor Target Node
+                                    </p>
+                                    <p className="mt-1 font-semibold text-slate-800">
+                                        {selectedEntrance?.outdoorNodeId || "—"}
+                                    </p>
+                                </div>
+
+                                {distanceToEntrance !== null && (
+                                    <div>
+                                        <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                            Distance to Entrance
+                                        </p>
+                                        <p className="mt-1 font-bold text-blue-700">
+                                            {distanceToEntrance.toFixed(2)} meters
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
                         </div>
+
+                        {/* ROUTE STATUS */}
+                        <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
+                            <h3 className="mb-3 font-bold text-slate-800">
+                                Route Information
+                            </h3>
+
+                            {outdoorRouteStatus.error ? (
+                                <div className="rounded-xl bg-red-50 p-3 text-sm text-red-600">
+                                    {outdoorRouteStatus.error}
+                                </div>
+                            ) : outdoorRouteStatus.loading ? (
+                                <div className="flex items-center gap-2 text-sm text-blue-600">
+                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+                                    Calculating outdoor route...
+                                </div>
+                            ) : outdoorRouteStatus.ready ? (
+                                <p className="text-sm font-medium text-green-700">
+                                    ✓ Outdoor route calculated. Follow the highlighted pathway.
+                                </p>
+                            ) : (
+                                <p className="text-sm text-slate-600">
+                                    Preparing your outdoor route...
+                                </p>
+                            )}
+                        </div>
+
+                        {/* VOICE STATUS */}
+                        <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4">
+                            <span className="h-3 w-3 shrink-0 animate-pulse rounded-full bg-green-500" />
+
+                            <div>
+                                <p className="text-sm font-bold text-green-800">
+                                    Voice Guidance Active
+                                </p>
+                                <p className="text-xs text-green-700">
+                                    Follow the spoken directions
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* ENTRANCE DETECTED */}
+                        {nearbyBuildingEntrance && (
+                            <div className="rounded-xl border-2 border-green-300 bg-green-50 p-4">
+                                <h3 className="font-bold text-green-900">
+                                    Entrance Nearby!
+                                </h3>
+
+                                <p className="mt-1 text-xs text-green-800">
+                                    {nearbyBuildingEntrance.place_name}
+                                </p>
+
+                                <p className="mt-2 text-xs text-green-800">
+                                    You are approximately{" "}
+                                    <strong>
+                                        {nearbyBuildingEntrance.distance.toFixed(2)} meters
+                                    </strong>{" "}
+                                    away.
+                                </p>
+
+                                <button
+                                    type="button"
+                                    onClick={handleEnterBuilding}
+                                    className="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white hover:bg-green-700"
+                                >
+                                    Enter Building →
+                                </button>
+                            </div>
+                        )}
 
                         <button
+                            type="button"
                             onClick={stopNavigation}
-                            className="mt-5 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+                            className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-100"
                         >
                             Stop Navigation
                         </button>
-
-                    </section>
+                    </>
                 )}
 
-                {/* BUILDING ENTRANCE DETECTED */}
+                {/* ======================================
+                    INDOOR NAVIGATION
+                ====================================== */}
 
-                {nearbyBuildingEntrance && !indoorMode && (
-                    <section className="rounded-2xl border border-green-200 bg-green-50 p-5 shadow-sm">
-
-                        <div className="flex items-start gap-3">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-600 text-xl font-bold text-white">
-                                ✓
+                {navigationStage === "indoor" && (
+                    <>
+                        {/* INDOOR NAVIGATION HEADER */}
+                        <div className="flex items-center gap-3">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-lg text-white">
+                                <span>⌂</span>
                             </div>
 
                             <div>
-                                <h3 className="font-bold text-green-900">
-                                    Building Entrance Detected!
+                                <h3 className="font-bold text-slate-800">
+                                    Indoor Navigation
                                 </h3>
 
-                                <p className="mt-1 text-sm text-green-800">
-                                    You are near{" "}
-                                    <strong>
-                                        {nearbyBuildingEntrance.place_name}
-                                    </strong>.
-                                </p>
-
-                                <p className="mt-2 text-xs text-green-700">
-                                    Distance: {
-                                        nearbyBuildingEntrance.distance.toFixed(2)
-                                    } meters
+                                <p className="text-xs text-slate-500">
+                                    Follow the indoor route to your destination
                                 </p>
                             </div>
                         </div>
 
-                        <button
-                            onClick={handleEnterBuilding}
-                            className="mt-4 w-full rounded-xl bg-green-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-green-700 sm:w-auto"
-                        >
-                            Enter Banzali Hall →
-                        </button>
+                        {/* NAVIGATION DETAILS */}
+                        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                            <h3 className="font-bold text-slate-800">
+                                Navigation Details
+                            </h3>
 
-                    </section>
-                )}
+                            <div className="mt-4 space-y-4">
+                                <div>
+                                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        Building
+                                    </p>
+                                    <p className="mt-1 font-semibold text-slate-800">
+                                        {selectedBuilding?.name || "—"}
+                                    </p>
+                                </div>
 
-                {/* MAP */}
+                                <div>
+                                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        Current Floor
+                                    </p>
+                                    <p className="mt-1 font-semibold text-slate-800">
+                                        {indoorStatus.activeFloorName ||
+                                            selectedFloor?.name ||
+                                            "Loading floor..."}
+                                    </p>
+                                </div>
 
-                <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                                <div>
+                                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        Destination
+                                    </p>
+                                    <p className="mt-1 font-semibold text-slate-800">
+                                        {indoorStatus.destinationName ||
+                                            selectedDestination?.place_name ||
+                                            "—"}
+                                    </p>
+                                </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
-                        <div>
-                            <h2 className="font-bold text-slate-900">
-                                {indoorMode
-                                    ? "Indoor Campus Map"
-                                    : isInside
-                                        ? "Campus Map"
-                                        : "Outdoor Map"}
-                            </h2>
-
-                            <p className="mt-1 text-xs text-slate-500">
-                                {indoorMode
-                                    ? "View your indoor navigation route."
-                                    : isInside
-                                        ? "Explore the GNC campus."
-                                        : "View your location and nearby campus entrances."}
-                            </p>
+                                <div>
+                                    <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        Route Distance
+                                    </p>
+                                    <p className="mt-1 font-semibold text-slate-800">
+                                        {indoorStatus.routeDistance != null
+                                            ? `${indoorStatus.routeDistance} units`
+                                            : "Calculating route..."}
+                                    </p>
+                                </div>
+                            </div>
                         </div>
 
-                        <span className="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600">
-                            {indoorMode
-                                ? "Indoor"
-                                : isInside
-                                    ? "Campus"
-                                    : "Outdoor"}
-                        </span>
-                    </div>
-
-                    <div className="p-2 sm:p-3">
-
-                        {indoorMode ? (
-
-                            <IndoorMap
-                                initialNodeId={indoorStartNodeId}
-                                destination={selectedDestination}
-                                floor={selectedFloor}
-                                location={location}
-                                navigationGraph={navigationGraph}
-                                mapLayers={buildingMapLayers}
-                                onExit={handleExitBuilding}
-                                onDestinationReached={async (reachedDestination) => {
-                                    try {
-                                        if (sessionToken && activeNavigationId) {
-                                            await completeNavigationLog(
-                                                sessionToken,
-                                                activeNavigationId
-                                            );
-                                        }
-
-                                        console.log(
-                                            "Navigation completed:",
-                                            reachedDestination?.place_name
-                                        );
-                                    } catch (error) {
-                                        console.error(
-                                            "Failed to complete navigation log:",
-                                            error
-                                        );
-
-                                        alert(
-                                            "Your arrival was confirmed, but the navigation record could not be updated."
-                                        );
-                                    } finally {
-                                        setActiveNavigationId(null);
-                                        stopNavigation();
-                                    }
-                                }}
-                            />
-
-                        ) : isInside ? (
-
-                            <CampusMap
-                                location={location}
-                                teachers={activeTeachers}
-                                selectedBuilding={selectedBuilding}
-                                selectedFloor={selectedFloor}
-                                selectedDestination={selectedDestination}
-                                outdoorDestination={selectedEntrance}
-                                navigationStage={navigationStage}
-                            />
-
+                        {/* ROUTE STATUS */}
+                        {indoorStatus.routeError ? (
+                            <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+                                <p className="text-sm font-bold text-red-800">
+                                    Route Unavailable
+                                </p>
+                                <p className="mt-1 text-xs text-red-700">
+                                    {indoorStatus.routeError}
+                                </p>
+                            </div>
+                        ) : indoorStatus.hasConfirmedArrival ? (
+                            <div className="rounded-xl border border-green-200 bg-green-50 p-4">
+                                <p className="text-sm font-bold text-green-800">
+                                    Destination Reached
+                                </p>
+                                <p className="mt-1 text-xs text-green-700">
+                                    You have confirmed that you reached your destination.
+                                </p>
+                            </div>
+                        ) : indoorStatus.isRouteReady ? (
+                            <div className="rounded-xl border border-violet-200 bg-violet-50 p-4">
+                                <p className="text-sm font-bold text-violet-800">
+                                    Indoor Route Active
+                                </p>
+                                <p className="mt-1 text-xs text-violet-700">
+                                    Follow the highlighted pathway on the map to reach your destination.
+                                </p>
+                            </div>
                         ) : (
-
-                            <OutdoorMap
-                                location={location}
-                                places={gpsPlaces}
-                                selectedDestination={
-                                    navigationStage === "outdoor"
-                                        ? selectedEntrance
-                                        : null
-                                }
-                                onDestinationSelect={setSelectedEntrance}
-                            />
-
+                            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                                <p className="text-sm font-bold text-amber-800">
+                                    Preparing Route
+                                </p>
+                                <p className="mt-1 text-xs text-amber-700">
+                                    Please wait while the indoor route is being calculated.
+                                </p>
+                            </div>
                         )}
 
-                    </div>
-                </section>
+                        {/* NEXT FLOOR TRANSITION */}
+                        {indoorStatus.nextFloorTransition && (
+                            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                                <div className="flex items-center gap-2">
+                                    <span className="text-lg">🪜</span>
+                                    <h3 className="font-bold text-amber-900">
+                                        Staircase Ahead
+                                    </h3>
+                                </div>
 
-                {/* NEAREST CAMPUS ENTRANCE */}
-
-                {nearestEntrance && (
-                    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-
-                        <h3 className="font-bold text-slate-900">
-                            Nearest GNC Entrance
-                        </h3>
-
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                            <div>
-                                <p className="font-semibold text-slate-800">
-                                    {nearestEntrance.place_name}
+                                <p className="mt-2 text-sm text-amber-800">
+                                    Your route continues to{" "}
+                                    <span className="font-bold">
+                                        {indoorStatus.nextFloorTransition.nextFloorName}
+                                    </span>.
                                 </p>
 
-                                <p className="mt-1 text-xs text-slate-500">
-                                    Nearest entrance based on your GPS location.
-                                </p>
+                                <button
+                                    type="button"
+                                    onClick={indoorActions.continueFloor}
+                                    className="mt-4 w-full rounded-xl bg-amber-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-amber-700"
+                                >
+                                    Continue to Next Floor
+                                </button>
                             </div>
+                        )}
 
-                            <span className="rounded-full bg-blue-50 px-4 py-2 text-sm font-bold text-blue-700">
-                                {nearestEntrance.distance.toFixed(2)} m
-                            </span>
-                        </div>
+                        {/* ARRIVAL CONFIRMATION */}
+                        {indoorStatus.showArrivalPrompt &&
+                            !indoorStatus.hasConfirmedArrival && (
+                                <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+                                    <h3 className="font-bold text-blue-900">
+                                        Have You Arrived?
+                                    </h3>
 
-                    </section>
-                )}
+                                    <p className="mt-1 text-sm text-blue-800">
+                                        Have you reached your selected destination?
+                                    </p>
 
-                {/* ERROR */}
+                                    <div className="mt-4 flex gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={indoorActions.confirmArrival}
+                                            className="flex-1 rounded-xl bg-blue-600 px-3 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+                                        >
+                                            Yes, I Arrived
+                                        </button>
 
-                {error && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                        {error}
-                    </div>
-                )}
+                                        <button
+                                            type="button"
+                                            onClick={indoorActions.notYet}
+                                            className="flex-1 rounded-xl border border-blue-200 bg-white px-3 py-3 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+                                        >
+                                            Not Yet
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
 
-                {/* FOOTER */}
-
-                <footer className="pb-4 text-center text-xs text-slate-400">
-                    Guagua National Colleges, Inc. · Campus Locator
-                </footer>
+                        {/* STOP NAVIGATION */}
+                        <button
+                            type="button"
+                            onClick={stopNavigation}
+                            className="w-full rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+                        >
+                            Stop Navigation
+                        </button>
+                    </>
+                    )}
 
             </div>
+
+            {/* SIDEBAR FOOTER */}
+            <div className="shrink-0 border-t border-slate-100 px-5 py-3 sm:block">
+                <p className="text-center text-[10px] text-slate-400">
+                    Guagua National Colleges, Inc.
+                </p>
+            </div>
+
+            </aside>
+
         </main>
-    );
+
+    </div>
+);
 
 }

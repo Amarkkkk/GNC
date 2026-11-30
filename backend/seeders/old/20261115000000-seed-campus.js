@@ -1,12 +1,12 @@
 
 'use strict';
 
-const Buildings = require("../src/models/maps/building");
-const Floor = require("../src/models/maps/floors");
-const Map_Layers = require("../src/models/maps/map_layers");
-const Map_Nodes = require("../src/models/maps/map_nodes");
-const Place = require("../src/models/maps/places");
-const Map_Edge = require("../src/models/maps/map_edges");
+const Buildings = require("../../src/models/maps/building");
+const Floor = require("../../src/models/maps/floors");
+const Map_Layers = require("../../src/models/maps/map_layers");
+const Map_Nodes = require("../../src/models/maps/map_nodes");
+const Place = require("../../src/models/maps/places");
+const Map_Edge = require("../../src/models/maps/map_edges");
 
 // Get the Sequelize instance from an initialized model
 const sequelize = Buildings.sequelize;
@@ -21,7 +21,6 @@ module.exports = {
       // --------------------------------------------------
 
       const buildingData = [
-        { name: 'Montessori', description: 'Montessori Building' },
         { name: 'Goseco Hall', description: 'Goseco Building' },
         {
           name: 'Puno Hall x Limlingan Hall',
@@ -29,7 +28,7 @@ module.exports = {
         },
         { name: 'Tanjanco Hall', description: 'Tanjanco Building' },
         { name: 'Narcisso Hall', description: 'Narcisso Building' },
-        { name: 'Banzal Hall', description: 'Banzal Building' },
+        { name: 'Banzali Hall', description: 'Banzal Building' },
         { name: 'Chapel', description: 'Campus chapel' },
       ];
 

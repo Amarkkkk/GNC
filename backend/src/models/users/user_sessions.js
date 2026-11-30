@@ -91,7 +91,8 @@ const User_Session = sequelize.define(
     },
     {
         tableName: "user_sessions",
-        timestamps: true
+        timestamps: true,
+        underscored: true
     }
 );
 
