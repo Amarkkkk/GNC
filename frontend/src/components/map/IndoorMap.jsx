@@ -190,6 +190,38 @@ export default function IndoorMap({
             destinationNodeId
         );
 
+            console.log("========== MULTI-FLOOR ROUTE DETAILS ==========");
+
+console.table(
+    result.path.map((nodeId, index) => {
+        const node = nodes.find(
+            item => Number(item.id) === Number(nodeId)
+        );
+
+        return {
+            step: index + 1,
+            node_id: node?.id,
+            map_layer_id: node?.map_layer_id,
+            node_type: node?.node_type,
+            x: node?.x,
+            y: node?.y
+        };
+    })
+);
+
+console.log("========== FLOOR CONNECTIONS ==========");
+
+console.table(
+    edges.filter(edge =>
+        result.path.some(
+            (id, index) =>
+                index < result.path.length - 1 &&
+                Number(edge.from_node_id) === Number(id) &&
+                Number(edge.to_node_id) === Number(result.path[index + 1])
+        )
+    )
+);
+
         if (!result || !result.path?.length) {
             setRouteNodeIds([]);
             setRouteDistance(null);
@@ -538,6 +570,8 @@ export default function IndoorMap({
     handleConfirmArrival,
     handleNotYet
     ]);
+
+
     // ======================================
     // LOADING AND ERROR STATES
     // ======================================
@@ -651,67 +685,8 @@ export default function IndoorMap({
     // ======================================
 
 
-
 return (
     <div className="relative h-full min-h-0 w-full overflow-hidden bg-slate-100">
-
-        {/* ======================================
-            FLOOR HEADER
-        ====================================== */}
-
-        {/* <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
-
-            <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
-                    <svg
-                        className="h-5 w-5"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                    >
-                        <path d="M3 21h18M5 21V7l8-4 6 4v14M9 21v-6h6v6" />
-                    </svg>
-                </span>
-
-                <div className="min-w-0">
-                    <h2 className="truncate text-lg font-bold text-slate-800 sm:text-xl">
-                        {activeMapLayer.layer_name}
-                    </h2>
-
-                    <p className="text-xs text-slate-500 sm:text-sm">
-                        Indoor Campus Navigation
-                    </p>
-                </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
-                    Navigation Active
-                </span>
-            </div>
-
-        </header> */}
-
-
-        {/* ======================================
-            MAIN CONTENT
-        ====================================== */}
-
-
-
-
-
-            {/* ======================================
-                INDOOR MAP AREA
-            ====================================== */}
-
-            
-
-
-                {/* Leaflet Map */}
-                
 
                     <MapContainer
                         key={activeMapLayer.id}
@@ -781,7 +756,7 @@ return (
 
 
                         {/* MAP NODES */}
-                        {activeFloorNodes.map(node => {
+                        {/* {activeFloorNodes.map(node => {
 
                             const isStart =
                                 Number(node.id) === Number(initialNodeId);
@@ -816,7 +791,7 @@ return (
                                     </Tooltip>
                                 </CircleMarker>
                             );
-                        })}
+                        })} */}
 
 
                         {/* STARTING ENTRANCE */}
@@ -857,6 +832,72 @@ return (
                         )}
 
                     </MapContainer>
+                    
+    </div>
+);
+
+
+}
+
+        {/* ======================================
+            FLOOR HEADER
+        ====================================== */}
+
+        {/* <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+
+            <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm">
+                    <svg
+                        className="h-5 w-5"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                    >
+                        <path d="M3 21h18M5 21V7l8-4 6 4v14M9 21v-6h6v6" />
+                    </svg>
+                </span>
+
+                <div className="min-w-0">
+                    <h2 className="truncate text-lg font-bold text-slate-800 sm:text-xl">
+                        {activeMapLayer.layer_name}
+                    </h2>
+
+                    <p className="text-xs text-slate-500 sm:text-sm">
+                        Indoor Campus Navigation
+                    </p>
+                </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-1.5 text-xs font-semibold text-green-700">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-green-500" />
+                    Navigation Active
+                </span>
+            </div>
+
+        </header> */}
+
+
+        {/* ======================================
+            MAIN CONTENT
+        ====================================== */}
+
+
+
+
+
+            {/* ======================================
+                INDOOR MAP AREA
+            ====================================== */}
+
+            
+
+
+                {/* Leaflet Map */}
+                
+
+
                     
             {/* ======================================
                 FLOOR TRANSITION
@@ -1070,8 +1111,4 @@ return (
 
                         </div>
                     )} */}
-    </div>
-);
 
-
-}

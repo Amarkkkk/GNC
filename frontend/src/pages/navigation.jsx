@@ -1878,7 +1878,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                     </p>
                                     <p className="mt-1 font-semibold text-slate-800">
                                         {indoorStatus.routeDistance != null
-                                            ? `${indoorStatus.routeDistance} units`
+                                            ? `${indoorStatus.routeDistance} meters`
                                             : "Calculating route..."}
                                     </p>
                                 </div>
