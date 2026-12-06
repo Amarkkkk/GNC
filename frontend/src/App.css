@@ -1,0 +1,69 @@
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f1f5f9;
+  overflow-x: hidden;
+}
+
+.navigation-shell {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.navigation-content {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(15rem, 42dvh) minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .navigation-content {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+@media (orientation: landscape) and (min-width: 640px) and (max-width: 1023px) {
+  .navigation-content {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 42vw);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+@media (max-height: 600px) and (orientation: portrait) {
+  .navigation-content {
+    grid-template-rows: minmax(12rem, 35dvh) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+@media (pointer: coarse) {
+  .leaflet-control-zoom a,
+  .leaflet-control-layers-toggle {
+    width: 44px !important;
+    height: 44px !important;
+    line-height: 44px !important;
+    touch-action: manipulation;
+  }
+}
+
+.leaflet-container {
+  z-index: 1;
+}
