@@ -2,31 +2,93 @@
 /**
  * Dijkstra's Shortest Path Algorithm
  *
- * Finds the shortest path between two nodes using
- * the distances stored in the map_edges table.
+ * Finds the shortest route through the navigation graph.
  *
  * Supports:
- * - Bidirectional edges
- * - One-way edges
+ * - Same-floor walking paths (map_edges)
+ * - Between-floor connections (floor_connections)
+ * - Bidirectional connections
+ * - One-way connections
+ * - Numeric and string IDs
+ * - Numeric and string boolean values
  * - Unreachable destinations
  *
- * Note: Current edge distances are measured in image pixels.
+ * IMPORTANT:
+ * The edges argument must contain BOTH map_edges
+ * and floor_connections.
+ *
+ * Edge format:
+ * {
+ *     from_node_id: number,
+ *     to_node_id: number,
+ *     distance: number,
+ *     is_bidirectional: boolean
+ * }
  */
 
-export default function dijkstra(nodes, edges, startNodeId, destinationNodeId) {
+// ======================================
+// HELPER: CONVERT BIDIRECTIONAL VALUE
+// ======================================
 
-    // Convert IDs to numbers to avoid string/number comparison issues.
-    const startId = Number(startNodeId);
-    const destinationId = Number(destinationNodeId);
+const isBidirectional = (value) => {
+    return (
+        value === true ||
+        value === 1 ||
+        value === "1" ||
+        String(value).toLowerCase() === "true"
+    );
+};
 
-    // Validate the starting and destination nodes.
-    const nodeIds = nodes.map(node => Number(node.id));
+// ======================================
+// DIJKSTRA ALGORITHM
+// ======================================
 
-    if (!nodeIds.includes(startId) || !nodeIds.includes(destinationId)) {
+export default function dijkstra(
+    nodes,
+    edges,
+    startNodeId,
+    destinationNodeId
+) {
+
+    // ======================================
+    // VALIDATE INPUT
+    // ======================================
+
+    if (
+        !Array.isArray(nodes) ||
+        !Array.isArray(edges) ||
+        startNodeId == null ||
+        destinationNodeId == null
+    ) {
         return null;
     }
 
-    // If the starting point is already the destination.
+    const startId = Number(startNodeId);
+    const destinationId = Number(destinationNodeId);
+
+    if (
+        !Number.isFinite(startId) ||
+        !Number.isFinite(destinationId)
+    ) {
+        return null;
+    }
+
+    // Create a set of valid node IDs.
+    const nodeIds = new Set(
+        nodes.map(node => Number(node.id))
+    );
+
+    if (
+        !nodeIds.has(startId) ||
+        !nodeIds.has(destinationId)
+    ) {
+        return null;
+    }
+
+    // ======================================
+    // SAME START AND DESTINATION
+    // ======================================
+
     if (startId === destinationId) {
         return {
             path: [startId],
@@ -34,59 +96,64 @@ export default function dijkstra(nodes, edges, startNodeId, destinationNodeId) {
         };
     }
 
-    // Store the shortest known distance from the start node.
-    const distances = {};
+    // ======================================
+    // INITIALIZE DISTANCES
+    // ======================================
 
-    // Store the previous node used to reach each node.
-    const previousNodes = {};
+    const distances = new Map();
+    const previousNodes = new Map();
 
-    // Keep track of nodes already processed.
     const visited = new Set();
 
-    // Initialize every node.
     nodes.forEach(node => {
         const id = Number(node.id);
 
-        distances[id] = Infinity;
-        previousNodes[id] = null;
+        distances.set(id, Infinity);
+        previousNodes.set(id, null);
     });
 
-    // Distance from the starting node to itself is zero.
-    distances[startId] = 0;
+    distances.set(startId, 0);
 
-    // Continue while there are unvisited nodes.
-    while (visited.size < nodes.length) {
+    // ======================================
+    // DIJKSTRA MAIN LOOP
+    // ======================================
+
+    while (visited.size < nodeIds.size) {
 
         let currentNode = null;
         let shortestDistance = Infinity;
 
-        // Find the unvisited node with the smallest distance.
-        for (const node of nodes) {
+        // Find the unvisited node with the
+        // smallest known distance.
+        for (const nodeId of nodeIds) {
 
-            const id = Number(node.id);
+            const distance = distances.get(nodeId);
 
             if (
-                !visited.has(id) &&
-                distances[id] < shortestDistance
+                !visited.has(nodeId) &&
+                distance < shortestDistance
             ) {
-                shortestDistance = distances[id];
-                currentNode = id;
+                shortestDistance = distance;
+                currentNode = nodeId;
             }
         }
 
-        // No remaining reachable nodes.
+        // No more reachable nodes.
         if (currentNode === null) {
             break;
         }
 
-        // Destination reached.
+        // Stop when the destination is reached.
         if (currentNode === destinationId) {
             break;
         }
 
         visited.add(currentNode);
 
-        // Examine all edges connected to the current node.
+        // ======================================
+        // CHECK CONNECTED EDGES
+        // ======================================
+
         for (const edge of edges) {
 
             const from = Number(edge.from_node_id);
@@ -95,53 +162,105 @@ export default function dijkstra(nodes, edges, startNodeId, destinationNodeId) {
 
             let neighbor = null;
 
-            // Current node is the starting endpoint.
+            // Ignore invalid edges.
+            if (
+                !Number.isFinite(from) ||
+                !Number.isFinite(to) ||
+                !Number.isFinite(weight) ||
+                weight < 0
+            ) {
+                continue;
+            }
+
+            // Ignore edges referencing nonexistent nodes.
+            if (
+                !nodeIds.has(from) ||
+                !nodeIds.has(to)
+            ) {
+                continue;
+            }
+
+            // Forward traversal.
             if (from === currentNode) {
                 neighbor = to;
             }
 
-            // Allow reverse traversal for bidirectional edges.
+            // Reverse traversal for bidirectional edges.
             else if (
                 to === currentNode &&
-                edge.is_bidirectional === true
+                isBidirectional(edge.is_bidirectional)
             ) {
                 neighbor = from;
             }
 
-            // Ignore unrelated edges.
-            if (neighbor === null || visited.has(neighbor)) {
+            // Ignore unrelated or already visited nodes.
+            if (
+                neighbor === null ||
+                visited.has(neighbor)
+            ) {
                 continue;
             }
 
-            // Calculate the alternative distance.
-            const newDistance = distances[currentNode] + weight;
+            // ======================================
+            // CALCULATE NEW DISTANCE
+            // ======================================
 
-            // Update if this path is shorter.
-            if (newDistance < distances[neighbor]) {
+            const newDistance =
+                distances.get(currentNode) + weight;
 
-                distances[neighbor] = newDistance;
-                previousNodes[neighbor] = currentNode;
+            // Update only when a shorter route is found.
+            if (newDistance < distances.get(neighbor)) {
+
+                distances.set(neighbor, newDistance);
+
+                previousNodes.set(
+                    neighbor,
+                    currentNode
+                );
             }
         }
     }
 
-    // No route was found.
-    if (distances[destinationId] === Infinity) {
+    // ======================================
+    // CHECK IF DESTINATION IS REACHABLE
+    // ======================================
+
+    const totalDistance = distances.get(destinationId);
+
+    if (
+        totalDistance === Infinity ||
+        totalDistance == null
+    ) {
         return null;
     }
 
-    // Reconstruct the route by following previous nodes backward.
+    // ======================================
+    // RECONSTRUCT SHORTEST PATH
+    // ======================================
+
     const path = [];
 
     let current = destinationId;
 
     while (current !== null) {
+
         path.unshift(current);
-        current = previousNodes[current];
+
+        current = previousNodes.get(current);
     }
+
+    // Verify that the reconstructed path
+    // actually starts at the requested node.
+    if (path[0] !== startId) {
+        return null;
+    }
+
+    // ======================================
+    // RETURN RESULT
+    // ======================================
 
     return {
         path,
-        distance: distances[destinationId]
+        distance: totalDistance
     };
 }

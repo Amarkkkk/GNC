@@ -40,6 +40,8 @@ export default function buildNavigationGraph({
             id: `floor-connection-${connection.id}`,
             from_node_id: connection.from_node_id,
             to_node_id: connection.to_node_id,
+            from_floor_id: connection.from_floor_id,
+            to_floor_id: connection.to_floor_id,
             distance: Number(connection.distance),
             path_type: connection.connection_type,
             is_bidirectional: connection.is_bidirectional
@@ -50,4 +52,6 @@ export default function buildNavigationGraph({
         nodes: allNodes,
         edges: allEdges
     };
+
+    
 }

@@ -1,5 +1,5 @@
 
-const { Buildings, Floor } = require('../../models');
+const { Buildings, Floor, Map_Layers } = require('../../models');
 
 const getAllBuildings = async (req, res) => {
     try {
@@ -43,6 +43,10 @@ const getBuildingFloors = async (req, res) => {
 
         const floors = await Floor.findAll({
             where: { building_id: buildingId },
+            include: [{
+                model: Map_Layers,
+                required: false,
+            }],
             order: [['number', 'ASC']]
         });
 

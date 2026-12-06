@@ -333,7 +333,11 @@ export default function Navigation() {
             const floorList = normalizeArray(floorsResponse);
 
             setFloors(floorList);
-
+            
+            console.log(
+    "RAW BUILDING FLOORS RESPONSE:",
+    JSON.stringify(floorsResponse, null, 2)
+);
             // ----------------------------------
             // 2. GET BUILDING ENTRANCES
             // ----------------------------------
@@ -361,6 +365,10 @@ export default function Navigation() {
 
             const layersResponse = await getMapLayers();
             const allLayers = normalizeArray(layersResponse);
+            console.log(
+    "MAP LAYERS:",
+    JSON.stringify(layersResponse, null, 2)
+);
 
             // Get only the map layers belonging
             // to the selected building's floors.
@@ -482,6 +490,61 @@ export default function Navigation() {
                 floorConnections: connectionList
 
             });
+    // ======================================
+// MAP LAYER → FLOOR LOOKUP
+// ======================================
+
+const floorByLayerId = new Map(
+    buildingLayers
+        .filter(layer => layer.floor_id !== null)
+        .map(layer => [
+            Number(layer.id),
+            Number(layer.floor_id)
+        ])
+);
+
+console.log(
+    "FLOOR LOOKUP:",
+    Array.from(floorByLayerId.entries())
+);
+
+const getNodeFloorId = (node) => {
+    return floorByLayerId.get(
+        Number(node.map_layer_id)
+    ) ?? null;
+};
+
+// ======================================
+// CHECK ALL GRAPH NODES
+// ======================================
+
+console.table(
+    graph.nodes.map(node => ({
+        nodeId: node.id,
+        mapLayerId: node.map_layer_id,
+        floorId: getNodeFloorId(node),
+        x: node.x,
+        y: node.y,
+        nodeType: node.node_type
+    }))
+);
+
+// ======================================
+// CHECK STAIRCASE NODES
+// ======================================
+
+console.table(
+    graph.nodes
+        .filter(node =>
+            node.node_type?.toLowerCase().includes("stairs")
+        )
+        .map(node => ({
+            nodeId: node.id,
+            mapLayerId: node.map_layer_id,
+            floorId: getNodeFloorId(node),
+            nodeType: node.node_type
+        }))
+);
 
             setNavigationGraph(graph);
 
