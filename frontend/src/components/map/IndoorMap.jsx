@@ -870,7 +870,7 @@ export default function IndoorMap({
 
                 {/* MAP NODES */}
 
-                {activeFloorNodes.map(node => {
+                {/* {activeFloorNodes.map(node => {
 
                     const isStart =
                         Number(node.id) === Number(initialNodeId);
@@ -908,7 +908,7 @@ export default function IndoorMap({
 
                         </CircleMarker>
                     );
-                })}
+                })} */}
 
                 {/* CURRENT INDOOR POSITION */}
 

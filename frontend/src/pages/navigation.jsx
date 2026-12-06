@@ -29,6 +29,7 @@ import {
 import OutdoorMap from "../components/map/OutdoorMap";
 import CampusMap from "../components/map/campusMap";
 import IndoorMap from "../components/map/IndoorMap";
+import SystemQrButton from "../components/general/SystemQrButton";
 
 import getNearestEntrance from "../utils/getNearestEntrance";
 import calculateGPSDistance from "../utils/calculateGPSDistance";
@@ -1160,25 +1161,32 @@ console.log("Selected Building ID:", BUILDING_ID);
             flex min-h-dvh w-full
             items-center justify-center
             overflow-y-auto
-            bg-gradient-to-br from-blue-50 via-slate-50 to-indigo-100
+            bg-gradient-to-br from-emerald-50 via-emerald-50 to-emerald-100
             px-4 py-8 sm:px-6
         ">
                 <div className="mx-auto w-full max-w-md">
 
-                    <div className="rounded-3xl bg-white shadow-xl ring-1 ring-slate-200">
+                    <div className="rounded-3xl bg-white shadow-xl ring-1 ring-emerald-100">
 
                         {/* HEADER */}
 
-                        <div className="bg-blue-700 px-6 py-10 text-center text-white">
-                            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 text-3xl font-bold">
-                                G
+                        <div className="relative rounded-t-3xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 px-6 py-10 text-center text-white">
+                            <div className="absolute right-4 top-4">
+                                <SystemQrButton />
+                            </div>
+                            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50 p-2 shadow-lg ring-2 ring-amber-300">
+                                <img
+                                    src="/images/gnc-logo.png"
+                                    alt="Guagua National Colleges seal"
+                                    className="h-full w-full object-contain"
+                                />
                             </div>
 
                             <h1 className="mt-5 text-2xl font-bold">
                                 Welcome to GNC
                             </h1>
 
-                            <p className="mt-2 text-sm text-blue-100">
+                            <p className="mt-2 text-sm text-emerald-100">
                                 Mobile-Based Campus Locator
                             </p>
                         </div>
@@ -1215,7 +1223,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                         onChange={event =>
                                             setUserType(event.target.value)
                                         }
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                        className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                                     >
                                         <option value="anonymous">
                                             Anonymous / Guest
@@ -1266,11 +1274,11 @@ console.log("Selected Building ID:", BUILDING_ID);
                                         maxLength={100}
                                         placeholder="Enter your name"
                                         required={userType === "teacher"}
-                                        className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                        className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
                                     />
 
                                     {userType === "teacher" && (
-                                        <p className="rounded-lg bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+                                        <p className="rounded-lg bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-800">
                                             Please enter your registered full name to verify your GNC teacher account.
                                         </p>
                                     )}
@@ -1281,7 +1289,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                 <button
                                     type="submit"
                                     disabled={creatingSession}
-                                    className="w-full rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="w-full rounded-xl bg-emerald-700 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-700/20 transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                     {creatingSession
                                         ? "Creating Session..."
@@ -1312,12 +1320,12 @@ console.log("Selected Building ID:", BUILDING_ID);
 
     if (!location) {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
+            <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-4 py-6">
                 <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
 
-                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-blue-50">
+                    <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50">
                         <svg
-                            className="h-8 w-8 animate-pulse text-blue-600"
+                            className="h-8 w-8 animate-pulse text-emerald-700"
                             fill="none"
                             stroke="currentColor"
                             viewBox="0 0 24 24"
@@ -1341,7 +1349,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                     </p>
 
                     <div className="mt-6 h-2 overflow-hidden rounded-full bg-slate-100">
-                        <div className="h-full w-1/2 animate-pulse rounded-full bg-blue-600" />
+                        <div className="h-full w-1/2 animate-pulse rounded-full bg-emerald-700" />
                     </div>
 
                     {error && (
@@ -1361,34 +1369,39 @@ console.log("Selected Building ID:", BUILDING_ID);
 
     return (
     <div className="
-     grid h-dvh w-full 
+     navigation-shell grid w-full 
      grid-rows-[64px_minmax(0,1fr)]
      overflow-hidden">
 
         {/* TOP NAVIGATION */}
-        <header className="flex h-16 items-center justify-between bg-blue-700 px-4 sm:h-16 sm:px-5">
+        <header className="flex h-16 items-center justify-between gap-2 bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-800 px-3 sm:px-5">
 
             {/* LOGO AND SYSTEM NAME */}
-            <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-xl font-black text-blue-800 sm:h-10 sm:w-10 sm:text-xl">
-                    G
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 p-1 ring-1 ring-amber-300">
+                    <img
+                        src="/images/gnc-logo.png"
+                        alt="Guagua National Colleges seal"
+                        className="h-full w-full object-contain"
+                    />
                 </div>
 
                 <div className="min-w-0">
-                    <h1 className="truncate text-base font-bold text-white sm:text-lg">
+                    <h1 className="truncate text-sm font-bold text-white sm:text-lg">
                         GNC Campus Locator
                     </h1>
-                    <p className="hidden text-xs text-blue-200 sm:block">
+                    <p className="hidden text-xs text-emerald-100 sm:block">
                         Mobile-Based Campus Navigation System
                     </p>
                 </div>
             </div>
 
             {/* USER AND CAMPUS STATUS */}
-            <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+                <SystemQrButton />
 
                 <div className="hidden text-right sm:block">
-                    <p className="text-[10px] uppercase tracking-wider text-blue-200">
+                    <p className="text-[10px] uppercase tracking-wider text-emerald-100">
                         Current User
                     </p>
                     <p className="text-sm font-semibold capitalize text-white">
@@ -1396,21 +1409,26 @@ console.log("Selected Building ID:", BUILDING_ID);
                     </p>
                 </div>
 
-                <span className="rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white sm:px-3 sm:text-xs">
-                    {indoorMode
-                        ? "Indoor"
-                        : isInside
-                            ? "Outdoor Campus"
-                            : "Outside Campus"}
+                <span className="whitespace-nowrap rounded-lg border border-white/20 bg-white/10 px-2 py-2 text-[10px] font-semibold text-white sm:px-3 sm:text-xs">
+                    <span className="sm:hidden">
+                        {indoorMode ? "Indoor" : isInside ? "Campus" : "Outside"}
+                    </span>
+                    <span className="hidden sm:inline">
+                        {indoorMode
+                            ? "Indoor"
+                            : isInside
+                                ? "Outdoor Campus"
+                                : "Outside Campus"}
+                    </span>
                 </span>
 
                 <span className={`hidden items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold sm:inline-flex ${
                     isInside
-                        ? "bg-green-500/20 text-green-100"
-                        : "bg-amber-500/20 text-amber-100"
+                        ? "bg-emerald-500/20 text-emerald-100"
+                        : "bg-emerald-500/20 text-amber-100"
                 }`}>
                     <span className={`h-2 w-2 rounded-full ${
-                        isInside ? "bg-green-400" : "bg-amber-400"
+                        isInside ? "bg-emerald-400" : "bg-amber-400"
                     }`} />
                     {isInside ? "GPS Inside GNC" : "Outside GNC"}
                 </span>
@@ -1421,18 +1439,16 @@ console.log("Selected Building ID:", BUILDING_ID);
 
         {/* MAIN CONTENT: MAP + SIDEBAR */}
         <main className="
-            grid h-full min-h-0 min-w-0 overflow-hidden
-            grid-cols-1
-            grid-rows-[minmax(0,1fr)]
-            lg:grid-cols-[minmax(0,1fr)_380px]
-            lg:grid-rows-1
+            navigation-content
+            grid h-full min-h-0 min-w-0 grid-cols-1
+            grid-rows-[minmax(260px,42dvh)_minmax(0,1fr)] overflow-hidden
+            lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-1
         ">
 
             {/* LEFT COLUMN: MAP */}
             <section className="
-                relative h-full min-h-0 min-w-0
-                overflow-hidden
-                bg-slate-200
+                relative h-full min-h-[260px] min-w-0
+                overflow-hidden bg-slate-100
             ">
 
                 <div className="absolute inset-0 h-full w-full">
@@ -1483,9 +1499,6 @@ console.log("Selected Building ID:", BUILDING_ID);
                         <CampusMap
                             location={location}
                             teachers={activeTeachers}
-                            selectedBuilding={selectedBuilding}
-                            selectedFloor={selectedFloor}
-                            selectedDestination={selectedDestination}
                             outdoorDestination={selectedEntrance}
                             navigationStage={navigationStage}
                             onRouteStatusChange={setOutdoorRouteStatus}
@@ -1515,11 +1528,11 @@ console.log("Selected Building ID:", BUILDING_ID);
             {/* RIGHT COLUMN: NAVIGATION SIDEBAR */}
             <aside className="
             flex h-full min-h-0 min-w-0 flex-col
-            overflow-hidden border-l border-slate-200
-            bg-white shadow-xl lg:border-l lg:border-t-0
+            overflow-hidden border-t border-slate-200 bg-white shadow-xl
+            lg:border-l lg:border-t-0
             ">
 
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3 overscroll-contain sm:space-y-5 sm:p-5">
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:space-y-5 sm:p-5">
 
                 {/* ======================================
                     IDLE: DESTINATION SELECTION
@@ -1528,7 +1541,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                 {navigationStage === "idle" && !creatingNavigation && (
                     <>
                         <div>
-                            <p className="text-xs font-bold uppercase tracking-widest text-blue-600">
+                            <p className="text-xs font-bold uppercase tracking-widest text-emerald-700">
                                 Navigation Controls
                             </p>
 
@@ -1543,7 +1556,7 @@ console.log("Selected Building ID:", BUILDING_ID);
 
                         {/* TEACHER MESSAGE */}
                         {teacherMessage && (
-                            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+                            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
                                 {teacherMessage}
                             </div>
                         )}
@@ -1560,7 +1573,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                     handleBuildingSelect(event.target.value)
                                 }
                                 disabled={loadingPlaces}
-                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-100"
                             >
                                 <option value="">-- Select a building --</option>
 
@@ -1572,7 +1585,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                             </select>
 
                             {loadingPlaces && (
-                                <p className="text-xs text-blue-600">
+                                <p className="text-xs text-emerald-700">
                                     Loading buildings...
                                 </p>
                             )}
@@ -1590,7 +1603,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                     handleFloorSelect(event.target.value)
                                 }
                                 disabled={!selectedBuilding || loadingFloors}
-                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-100"
                             >
                                 <option value="">
                                     {loadingFloors
@@ -1618,7 +1631,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                     handleDestinationSelect(event.target.value)
                                 }
                                 disabled={!selectedFloor || loadingDestinations}
-                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:bg-slate-100"
                             >
                                 <option value="">
                                     {loadingDestinations
@@ -1639,25 +1652,25 @@ console.log("Selected Building ID:", BUILDING_ID);
 
                         {/* SELECTED DESTINATION PREVIEW */}
                         {selectedDestination && (
-                            <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
-                                <p className="text-[10px] font-bold uppercase tracking-wider text-blue-600">
+                            <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-4">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
                                     Selected Destination
                                 </p>
 
-                                <h3 className="mt-1 font-bold text-blue-950">
+                                <h3 className="mt-1 font-bold text-emerald-950">
                                     {selectedDestination.place_name}
                                 </h3>
 
                                 <div className="mt-3 space-y-2 text-xs">
                                     <p>
-                                        <span className="text-blue-600">Building: </span>
+                                        <span className="text-emerald-700">Building: </span>
                                         <span className="font-semibold text-slate-800">
                                             {selectedBuilding?.name || "—"}
                                         </span>
                                     </p>
 
                                     <p>
-                                        <span className="text-blue-600">Floor: </span>
+                                        <span className="text-emerald-700">Floor: </span>
                                         <span className="font-semibold text-slate-800">
                                             {selectedFloor?.name || "—"}
                                         </span>
@@ -1672,7 +1685,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                 type="button"
                                 onClick={startOutdoorNavigation}
                                 disabled={creatingNavigation}
-                                className="w-full rounded-xl bg-blue-600 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="w-full rounded-xl bg-emerald-700 px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-emerald-700/20 transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 Start Navigation →
                             </button>
@@ -1692,7 +1705,7 @@ console.log("Selected Building ID:", BUILDING_ID);
 
                 {creatingNavigation && (
                     <div className="flex min-h-[220px] flex-col items-center justify-center text-center">
-                        <div className="mb-4 h-10 w-10 animate-spin rounded-full border-4 border-blue-100 border-t-blue-600" />
+                        <div className="mb-4 h-10 w-10 animate-spin rounded-full border-4 border-emerald-100 border-t-emerald-700" />
 
                         <h3 className="font-bold text-slate-800">
                             Starting Navigation
@@ -1711,7 +1724,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                 {navigationStage === "outdoor" && (
                     <>
                         <div className="flex items-center gap-3">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-lg text-white">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-lg text-white">
                                 ➤
                             </div>
 
@@ -1787,7 +1800,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                         <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
                                             Distance to Entrance
                                         </p>
-                                        <p className="mt-1 font-bold text-blue-700">
+                                        <p className="mt-1 font-bold text-emerald-700">
                                             {distanceToEntrance.toFixed(2)} meters
                                         </p>
                                     </div>
@@ -1796,7 +1809,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                         </div>
 
                         {/* ROUTE STATUS */}
-                        <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-5">
+                        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-5">
                             <h3 className="mb-3 font-bold text-slate-800">
                                 Route Information
                             </h3>
@@ -1806,12 +1819,12 @@ console.log("Selected Building ID:", BUILDING_ID);
                                     {outdoorRouteStatus.error}
                                 </div>
                             ) : outdoorRouteStatus.loading ? (
-                                <div className="flex items-center gap-2 text-sm text-blue-600">
-                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600" />
+                                <div className="flex items-center gap-2 text-sm text-emerald-700">
+                                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-700" />
                                     Calculating outdoor route...
                                 </div>
                             ) : outdoorRouteStatus.ready ? (
-                                <p className="text-sm font-medium text-green-700">
+                                <p className="text-sm font-medium text-emerald-700">
                                     ✓ Outdoor route calculated. Follow the highlighted pathway.
                                 </p>
                             ) : (
@@ -1822,14 +1835,14 @@ console.log("Selected Building ID:", BUILDING_ID);
                         </div>
 
                         {/* VOICE STATUS */}
-                        <div className="flex items-center gap-3 rounded-xl border border-green-200 bg-green-50 p-4">
-                            <span className="h-3 w-3 shrink-0 animate-pulse rounded-full bg-green-500" />
+                        <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                            <span className="h-3 w-3 shrink-0 animate-pulse rounded-full bg-emerald-500" />
 
                             <div>
-                                <p className="text-sm font-bold text-green-800">
+                                <p className="text-sm font-bold text-emerald-800">
                                     Voice Guidance Active
                                 </p>
-                                <p className="text-xs text-green-700">
+                                <p className="text-xs text-emerald-700">
                                     Follow the spoken directions
                                 </p>
                             </div>
@@ -1837,16 +1850,16 @@ console.log("Selected Building ID:", BUILDING_ID);
 
                         {/* ENTRANCE DETECTED */}
                         {nearbyBuildingEntrance && (
-                            <div className="rounded-xl border-2 border-green-300 bg-green-50 p-4">
-                                <h3 className="font-bold text-green-900">
+                            <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50 p-4">
+                                <h3 className="font-bold text-emerald-900">
                                     Entrance Nearby!
                                 </h3>
 
-                                <p className="mt-1 text-xs text-green-800">
+                                <p className="mt-1 text-xs text-emerald-800">
                                     {nearbyBuildingEntrance.place_name}
                                 </p>
 
-                                <p className="mt-2 text-xs text-green-800">
+                                <p className="mt-2 text-xs text-emerald-800">
                                     You are approximately{" "}
                                     <strong>
                                         {nearbyBuildingEntrance.distance.toFixed(2)} meters
@@ -1857,7 +1870,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                 <button
                                     type="button"
                                     onClick={handleEnterBuilding}
-                                    className="mt-4 w-full rounded-xl bg-green-600 px-4 py-3 text-sm font-bold text-white hover:bg-green-700"
+                                    className="mt-4 w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-800"
                                 >
                                     Enter Building →
                                 </button>
@@ -1882,7 +1895,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                     <>
                         {/* INDOOR NAVIGATION HEADER */}
                         <div className="flex items-center gap-3">
-                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-lg text-white">
+                            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-lg text-white">
                                 <span>⌂</span>
                             </div>
 
@@ -1959,29 +1972,29 @@ console.log("Selected Building ID:", BUILDING_ID);
                                 </p>
                             </div>
                         ) : indoorStatus.hasConfirmedArrival ? (
-                            <div className="rounded-xl border border-green-200 bg-green-50 p-4">
-                                <p className="text-sm font-bold text-green-800">
+                            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                                <p className="text-sm font-bold text-emerald-800">
                                     Destination Reached
                                 </p>
-                                <p className="mt-1 text-xs text-green-700">
+                                <p className="mt-1 text-xs text-emerald-700">
                                     You have confirmed that you reached your destination.
                                 </p>
                             </div>
                         ) : indoorStatus.isRouteReady ? (
-                            <div className="rounded-xl border border-violet-200 bg-violet-50 p-4">
-                                <p className="text-sm font-bold text-violet-800">
+                            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                                <p className="text-sm font-bold text-emerald-800">
                                     Indoor Route Active
                                 </p>
-                                <p className="mt-1 text-xs text-violet-700">
+                                <p className="mt-1 text-xs text-emerald-700">
                                     Follow the highlighted pathway on the map to reach your destination.
                                 </p>
                             </div>
                         ) : (
-                            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
-                                <p className="text-sm font-bold text-amber-800">
+                            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                                <p className="text-sm font-bold text-emerald-800">
                                     Preparing Route
                                 </p>
-                                <p className="mt-1 text-xs text-amber-700">
+                                <p className="mt-1 text-xs text-emerald-700">
                                     Please wait while the indoor route is being calculated.
                                 </p>
                             </div>
@@ -1989,15 +2002,15 @@ console.log("Selected Building ID:", BUILDING_ID);
 
                         {/* NEXT FLOOR TRANSITION */}
                         {indoorStatus.nextFloorTransition && (
-                            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
                                 <div className="flex items-center gap-2">
                                     <span className="text-lg">🪜</span>
-                                    <h3 className="font-bold text-amber-900">
+                                    <h3 className="font-bold text-emerald-900">
                                         Staircase Ahead
                                     </h3>
                                 </div>
 
-                                <p className="mt-2 text-sm text-amber-800">
+                                <p className="mt-2 text-sm text-emerald-800">
                                     Your route continues to{" "}
                                     <span className="font-bold">
                                         {indoorStatus.nextFloorTransition.nextFloorName}
@@ -2007,7 +2020,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                 <button
                                     type="button"
                                     onClick={indoorActions.continueFloor}
-                                    className="mt-4 w-full rounded-xl bg-amber-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-amber-700"
+                                    className="mt-4 w-full rounded-xl bg-emerald-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
                                 >
                                     Continue to Next Floor
                                 </button>
@@ -2017,12 +2030,12 @@ console.log("Selected Building ID:", BUILDING_ID);
                         {/* ARRIVAL CONFIRMATION */}
                         {indoorStatus.showArrivalPrompt &&
                             !indoorStatus.hasConfirmedArrival && (
-                                <div className="rounded-2xl border border-blue-200 bg-blue-50 p-4">
-                                    <h3 className="font-bold text-blue-900">
+                                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+                                    <h3 className="font-bold text-emerald-950">
                                         Have You Arrived?
                                     </h3>
 
-                                    <p className="mt-1 text-sm text-blue-800">
+                                    <p className="mt-1 text-sm text-emerald-900">
                                         Have you reached your selected destination?
                                     </p>
 
@@ -2030,7 +2043,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                         <button
                                             type="button"
                                             onClick={indoorActions.confirmArrival}
-                                            className="flex-1 rounded-xl bg-blue-600 px-3 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+                                            className="flex-1 rounded-xl bg-emerald-700 px-3 py-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
                                         >
                                             Yes, I Arrived
                                         </button>
@@ -2038,7 +2051,7 @@ console.log("Selected Building ID:", BUILDING_ID);
                                         <button
                                             type="button"
                                             onClick={indoorActions.notYet}
-                                            className="flex-1 rounded-xl border border-blue-200 bg-white px-3 py-3 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+                                            className="flex-1 rounded-xl border border-emerald-200 bg-white px-3 py-3 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-50"
                                         >
                                             Not Yet
                                         </button>

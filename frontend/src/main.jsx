@@ -4,7 +4,6 @@ import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
 import 'leaflet/dist/leaflet.css';
 import "./App.css";
-import IndoorMap from "./components/map/IndoorMap.jsx";
 import './index.css'
 
 ReactDOM.createRoot(

@@ -1,3 +1,4 @@
+
 const { Client } = require('pg');
 const Sequelize = require('sequelize');
 
@@ -68,6 +69,7 @@ const conectDB = async () => {
         process.exit(1);
     }
 }
+
 
 module.exports = {
     sequelize,

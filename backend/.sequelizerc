@@ -1,8 +1,15 @@
 const path = require('path');
 
 module.exports = {
+<<<<<<< HEAD
     config: path.resolve('config', 'config.js'),
     'models-path': path.resolve('models'),
     'seeders-path': path.resolve('seeders'),
     'migrations-path': path.resolve('migrations')
+=======
+    config: path.resolve(__dirname, 'config', 'config.js'),
+    'models-path': path.resolve(__dirname, 'src', 'models'),
+    'seeders-path': path.resolve(__dirname, 'seeders', 'new'),
+    'migrations-path': path.resolve(__dirname, 'migrations', 'new')
+>>>>>>> new-branch-name
 };
